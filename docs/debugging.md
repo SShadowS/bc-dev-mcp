@@ -52,7 +52,7 @@ need their symbols in `.alpackages`). Finish adds `staticCrossCheck`: statically
 that were never observed, and observed writers that are not in al-sem's set (flagged when they sit
 in its unknown bucket). Without `alsem`, or with an unknown al-sem schema major, start carries one
 warning and nothing else changes. Limits to keep in mind: the debugger reports lines, not columns, so two
-writes on one line join as one observed site; al-sem #9 (`Rename` is not modelled as a write), and dependencies without shipped
-source never appear in the static set. "Never observed" only means not exercised by this workload.
+writes on one line join as one observed site; dependencies without shipped source never appear in the static
+set, and in a dependency that ships its source only the routine the workspace calls directly is followed. "Never observed" only means not exercised by this workload.
 
 [Back to README](../README.md)

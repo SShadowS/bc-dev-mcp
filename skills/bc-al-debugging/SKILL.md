@@ -65,7 +65,7 @@ than `maxRearms` (default 3) stop with `stopReason: "strayBindsExhausted"`; use 
 If `alsem` is installed, start returns `staticWriters` (al-sem's possible write sites) and finish adds
 `staticCrossCheck`: `staticNotObserved` (possible but never ran) and `observedNotStatic` (ran, but
 al-sem does not list it; `inUnknownBucket` marks RecordRef-style writes). Mind its caveats (two writes on one
-source line join as one observed site, al-sem #9 Rename) and that "never observed" only reflects this workload.
+source line join as one observed site, writes deep in dependency code are not listed) and that "never observed" only reflects this workload.
 Finish always clears the shared debugger slot; manual debugging and record-write triage cannot run
 at the same time.
 
@@ -120,7 +120,7 @@ in progress (`PROFILE_ACTIVE`, phase `testing`): wait for run_tests to return.
   `unknown` is not proof that a value stayed the same.
 - **Pages double-break:** page triggers fire twice per interaction on BC28 — expect two
   identical breaks, continue through the second.
-- **What can this routine still do?** `bcdev_debug_wait { effects: true }` adds an `effects` block to a `break` (needs optional al-sem, `BC_DEV_ALSEM`): table writes and yes/no/unknown proofs for commit, error and UI. Trust a `no` only with `coverageComplete: true` and `unresolvedCallsites: 0`, and read `throwsError: no` as "raises no error explicitly": runtime errors such as division by zero are not modelled. Symbol-only top frames, overloads (candidates listed) and a missing alsem are reported in `effects.status`, never as errors.
+- **What can this routine still do?** `bcdev_debug_wait { effects: true }` adds an `effects` block to a `break` (needs optional al-sem, `BC_DEV_ALSEM`): table writes and yes/no/unknown proofs for commit, error and UI. Trust a `no` only with `coverageComplete: true` and `unresolvedCallsites: 0`, and read `throwsError: no` as "no Error call and no record operation that can fail": runtime errors such as division by zero are not modelled. Symbol-only top frames, overloads (candidates listed) and a missing alsem are reported in `effects.status`, never as errors.
 - **Test results arrive on the `testRunFinished` event** from `bcdev_debug_wait`, not from
   `bcdev_debug_run_tests` (which only starts the run).
 - `break` events map object IDs back to local `.al` files (`file` on the event and each
