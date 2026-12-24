@@ -1,10 +1,28 @@
 {
-  "alsemVersion": "1.5.0",
+  "alsemVersion": "3.1.0",
   "deterministic": true,
   "generatedAt": "1970-01-01T00:00:00Z",
   "kind": "query.touches",
   "payload": {
+    "dependencies": {
+      "mode": "crossApp"
+    },
+    "dependencyCount": 5,
+    "dependencyFingerprint": "apps-v1:f38ec69e346a353c",
     "direction": "both",
+    "lineBase": 1,
+    "result": {
+      "scope": {
+        "analysis": "complete",
+        "assumptions": [
+          "loaded program; unloaded implementations and subscribers are not enumerated"
+        ],
+        "limits": [],
+        "reasons": [],
+        "scope": "per operation, one routine into dependency code; dependencies: 5 apps",
+        "universe": "cross-app"
+      }
+    },
     "table": {
       "id": "unknown",
       "isUnknownBucket": true,
@@ -12,32 +30,91 @@
       "selector": "unknown"
     },
     "up": {
-      "note": "workspace-global: every routine whose transitive cone touches this table. Scope it with --from <routine> --direction up.",
+      "directSites": {
+        "byFamily": {
+          "keyRelevant": {
+            "byOp": {},
+            "routines": 0,
+            "sites": 0
+          },
+          "locks": {
+            "byOp": {},
+            "routines": 0,
+            "sites": 0
+          },
+          "other": {
+            "byOp": {},
+            "routines": 0,
+            "sites": 0
+          },
+          "reads": {
+            "byOp": {},
+            "routines": 0,
+            "sites": 0
+          },
+          "recordWrites": {
+            "byOp": {
+              "Insert": 2
+            },
+            "routines": 2,
+            "sites": 2,
+            "temporary": 0
+          },
+          "validations": {
+            "byOp": {},
+            "routines": 0,
+            "sites": 0
+          }
+        },
+        "dependencyByOp": {},
+        "dependencyRoutines": 0,
+        "dependencySites": 0,
+        "keyRelevant": {},
+        "workspaceByObject": {
+          "Codeunit \"RW Ledger Writer\"": 1,
+          "Codeunit \"RW Mixed Writer\"": 1
+        },
+        "workspaceByOp": {
+          "Insert": 2
+        },
+        "workspaceRoutines": 2,
+        "workspaceSites": 2
+      },
+      "index": "operations-one-routine-deep",
+      "note": "workspace-global: every workspace routine whose transitive cone touches this table, by the per-operation index (one routine into dependency code). A routine whose only touch is deeper in dependency code is not listed. Scope it with --from <routine> --direction up.",
       "routineCount": 2,
       "routines": [
         {
           "anchor": {
             "column": 4,
             "file": "ws:src/LedgerWriter.Codeunit.al",
-            "line": 55
+            "line": 56,
+            "role": "definition"
           },
           "display": "DynamicWrite",
-          "objectDisplay": "Codeunit RW Ledger Writer",
+          "objectDisplay": "Codeunit \"RW Ledger Writer\"",
+          "qualifiedDisplay": "Codeunit \"RW Ledger Writer\"::DynamicWrite",
+          "selector": "Codeunit \"RW Ledger Writer\"::DynamicWrite",
+          "signature": "(RecordRef)",
           "stableId": "3c1b8a52-7d4e-4f0a-9b6e-2a5d9c7e1f43:Codeunit:50171#b03221522e4993db58fc4c4c984e53b2f107864b125142827ec2bf377022a86f"
         },
         {
           "anchor": {
             "column": 4,
             "file": "ws:src/MixedWriter.Codeunit.al",
-            "line": 18
+            "line": 19,
+            "role": "definition"
           },
           "display": "DynPlusOther",
-          "objectDisplay": "Codeunit RW Mixed Writer",
+          "objectDisplay": "Codeunit \"RW Mixed Writer\"",
+          "qualifiedDisplay": "Codeunit \"RW Mixed Writer\"::DynPlusOther",
+          "selector": "Codeunit \"RW Mixed Writer\"::DynPlusOther",
+          "signature": "(RecordRef)",
           "stableId": "3c1b8a52-7d4e-4f0a-9b6e-2a5d9c7e1f43:Codeunit:50173#d07c15fedefa08b1c88d2177e236625cbfae57b0e50b7a031d3f8dae0643cb99"
         }
       ],
       "scoped": false
     }
   },
-  "schemaVersion": "1.0.0"
+  "schemaVersion": "5.0.0"
 }

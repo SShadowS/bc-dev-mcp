@@ -4,6 +4,7 @@ import { readFile, stat } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import { promisify } from "node:util";
 import { AlObjectIndex } from "./al-objects";
+import { ALSEM_SCHEMA_MAJOR } from "./alsem-schema";
 import { ALSEM_ENV_VAR, toolOutput } from "./call-graph";
 import type { Hotspot } from "./snapshot/profile-summary";
 
@@ -19,9 +20,6 @@ import type { Hotspot } from "./snapshot/profile-summary";
  * .al source, so lines never take part in the join. A frame url has no app segment, so when the
  * frame names its declaring app (Hotspot.appId) and the workspace's app.json id differs, the
  * frame is another app's and is neither attached to nor counted as a workspace hotspot.
- *
- * Limits of what al-sem reports today (so absence of a finding is not proof of absence):
- * SShadowS/al-sem#9 — Rename is not modelled as a write, so a rename in a loop is not flagged.
  */
 
 /** Detector ids that explain slow code. Unstable on al-sem's side: an id alsem rejects is dropped, an unlisted id in the output is passed through. */
@@ -45,9 +43,9 @@ export const PERF_DETECTORS = [
   "d60-upgrade-loop-should-be-datatransfer",
 ];
 
-/** WIRE: `alsem analyze --format json` envelope kind, and the schemaVersion major read (1.0.0; 1.1.0 with --with-evidence). */
+/** WIRE: `alsem analyze --format json` envelope kind; its schema major is in alsem-schema.ts. */
 export const ALSEM_ANALYZE_KIND = "analyze-report";
-export const ALSEM_ANALYZE_MAJOR = 1;
+const ALSEM_ANALYZE_MAJOR = ALSEM_SCHEMA_MAJOR[ALSEM_ANALYZE_KIND];
 
 export const MAX_FINDINGS_PER_HOTSPOT = 5;
 export const MAX_EVIDENCE_STEPS = 8;
@@ -168,8 +166,8 @@ export function parseAlSemAnalyze(text: string): { findings: ParsedFinding[]; al
       evidence.push({
         note,
         ...(unit ? { file: stripWs(unit) } : {}),
-        // WIRE: anchor ranges are 0-based; primaryLocation.line is 1-based (alsem 1.5.0, recorded in tests/fixtures/alsem-hotspots).
-        ...(startLine !== undefined ? { line: startLine + 1 } : {}),
+        // WIRE: anchor ranges are 1-based, as primaryLocation.line is (payload.lineBase 1, recorded in tests/fixtures/alsem-hotspots).
+        ...(startLine !== undefined ? { line: startLine } : {}),
       });
     }
     const fix = rec(f["fixHint"]);
@@ -200,7 +198,6 @@ export interface ExplainOptions {
 
 const NOTES = [
   "Static findings joined to profile frames by object + routine name (overloads share findings); a hotspot with no finding is not proof the code is fine.",
-  "al-sem#9: Rename is not modelled as a write, so a rename in a loop is not flagged.",
 ];
 
 /**

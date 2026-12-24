@@ -1,10 +1,28 @@
 {
-  "alsemVersion": "1.5.0",
+  "alsemVersion": "3.1.0",
   "deterministic": true,
   "generatedAt": "1970-01-01T00:00:00Z",
   "kind": "query.touches",
   "payload": {
+    "dependencies": {
+      "mode": "crossApp"
+    },
+    "dependencyCount": 5,
+    "dependencyFingerprint": "apps-v1:f38ec69e346a353c",
     "direction": "both",
+    "lineBase": 1,
+    "result": {
+      "scope": {
+        "analysis": "complete",
+        "assumptions": [
+          "loaded program; unloaded implementations and subscribers are not enumerated"
+        ],
+        "limits": [],
+        "reasons": [],
+        "scope": "per operation, one routine into dependency code; dependencies: 5 apps",
+        "universe": "cross-app"
+      }
+    },
     "table": {
       "id": "unknown",
       "isUnknownBucket": true,
@@ -12,42 +30,112 @@
       "selector": "unknown"
     },
     "up": {
-      "note": "workspace-global: every routine whose transitive cone touches this table. Scope it with --from <routine> --direction up.",
+      "directSites": {
+        "byFamily": {
+          "keyRelevant": {
+            "byOp": {
+              "Get": 1
+            },
+            "routines": 1,
+            "sites": 1
+          },
+          "locks": {
+            "byOp": {},
+            "routines": 0,
+            "sites": 0
+          },
+          "other": {
+            "byOp": {
+              "Init": 3
+            },
+            "routines": 3,
+            "sites": 3
+          },
+          "reads": {
+            "byOp": {},
+            "routines": 0,
+            "sites": 0
+          },
+          "recordWrites": {
+            "byOp": {
+              "Insert": 3
+            },
+            "routines": 3,
+            "sites": 3,
+            "temporary": 0
+          },
+          "validations": {
+            "byOp": {},
+            "routines": 0,
+            "sites": 0
+          }
+        },
+        "dependencyByOp": {},
+        "dependencyRoutines": 0,
+        "dependencySites": 0,
+        "keyRelevant": {
+          "Get": 1
+        },
+        "workspaceByObject": {
+          "Codeunit \"Order Pollution Tests\"": 7
+        },
+        "workspaceByOp": {
+          "Get": 1,
+          "Init": 3,
+          "Insert": 3
+        },
+        "workspaceRoutines": 3,
+        "workspaceSites": 7
+      },
+      "index": "operations-one-routine-deep",
+      "note": "workspace-global: every workspace routine whose transitive cone touches this table, by the per-operation index (one routine into dependency code). A routine whose only touch is deeper in dependency code is not listed. Scope it with --from <routine> --direction up.",
       "routineCount": 3,
       "routines": [
         {
           "anchor": {
             "column": 4,
             "file": "ws:src/OrderPollutionTests.Codeunit.al",
-            "line": 15
+            "line": 16,
+            "role": "definition"
           },
           "display": "PolluterCommitsCustomer",
-          "objectDisplay": "Codeunit Order Pollution Tests",
+          "objectDisplay": "Codeunit \"Order Pollution Tests\"",
+          "qualifiedDisplay": "Codeunit \"Order Pollution Tests\"::PolluterCommitsCustomer",
+          "selector": "Codeunit \"Order Pollution Tests\"::PolluterCommitsCustomer",
+          "signature": "()",
           "stableId": "6f1c2b9e-4d3a-4e8b-9a71-0c5d2e8f4b16:Codeunit:50161#0cff26a1b46a69ec79e0a8abb055db5453a76a40cc1fed0fc2efb97540194bbc"
         },
         {
           "anchor": {
             "column": 4,
             "file": "ws:src/OrderPollutionTests.Codeunit.al",
-            "line": 70
+            "line": 71,
+            "role": "definition"
           },
           "display": "IndependentRolledBackWrite",
-          "objectDisplay": "Codeunit Order Pollution Tests",
+          "objectDisplay": "Codeunit \"Order Pollution Tests\"",
+          "qualifiedDisplay": "Codeunit \"Order Pollution Tests\"::IndependentRolledBackWrite",
+          "selector": "Codeunit \"Order Pollution Tests\"::IndependentRolledBackWrite",
+          "signature": "()",
           "stableId": "6f1c2b9e-4d3a-4e8b-9a71-0c5d2e8f4b16:Codeunit:50161#2e1d3f58dd5b3aacb4359d197ca1130b8a6f2bb6b92af9edbd3f043c2c9c1647"
         },
         {
           "anchor": {
             "column": 4,
             "file": "ws:src/OrderPollutionTests.Codeunit.al",
-            "line": 36
+            "line": 37,
+            "role": "definition"
           },
           "display": "VictimInsertsSameCustomer",
-          "objectDisplay": "Codeunit Order Pollution Tests",
+          "objectDisplay": "Codeunit \"Order Pollution Tests\"",
+          "qualifiedDisplay": "Codeunit \"Order Pollution Tests\"::VictimInsertsSameCustomer",
+          "selector": "Codeunit \"Order Pollution Tests\"::VictimInsertsSameCustomer",
+          "signature": "()",
           "stableId": "6f1c2b9e-4d3a-4e8b-9a71-0c5d2e8f4b16:Codeunit:50161#e28f2ce8d4e14e9ed9054d1d98500d21ab373c16ab1b43a91a14efcb2497c449"
         }
       ],
       "scoped": false
     }
   },
-  "schemaVersion": "1.0.0"
+  "schemaVersion": "5.0.0"
 }

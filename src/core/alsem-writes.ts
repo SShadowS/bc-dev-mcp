@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { AL_OBJECT_TYPE } from "./al-objects";
+import { ALSEM_SCHEMA_MAJOR, queryEffects } from "./alsem-schema";
 import { ALSEM_ENV_VAR } from "./call-graph";
 import type { RecordWriteOperation, RecordWriteWriterGroup } from "./record-write-triage";
 
@@ -21,8 +22,6 @@ import type { RecordWriteOperation, RecordWriteWriterGroup } from "./record-writ
  * enrichment, one warning.
  */
 
-/** WIRE: alsem JSON envelope {alsemVersion, kind, schemaVersion, payload, diagnostics}; al-sem 1.5.0 (2c48e56f) emits schemaVersion "1.0.0". */
-export const ALSEM_QUERY_SCHEMA_MAJOR = 1;
 /** Upper bound on routines whose effects are expanded (one alsem call each); beyond it the list is cut and says so. */
 export const MAX_SCANNED_ROUTINES = 200;
 
@@ -32,8 +31,7 @@ export const WRITE_OPS = new Set(["insert", "modify", "modifyall", "delete", "de
 /** Listed once, verbatim, wherever a static set is shown. */
 export const STATIC_WRITER_CAVEATS = [
   "The debugger reports a line, not a column: two writes on one source line join as one observed site, so 'never observed' can hide the second.",
-  "al-sem #9: Rename is not modelled as a write, so rename writers may be missing from the static set and an observed Rename may wrongly show as not statically known.",
-  "Only code al-sem can see is covered: routines in dependencies without shipped source cannot appear in the static set.",
+  "Only code al-sem can see is covered: routines in dependencies without shipped source cannot appear in the static set, and in a dependency that ships its source only the routine the workspace calls directly is followed.",
 ];
 
 export interface AlSemRunResult {
@@ -64,7 +62,7 @@ export interface StaticWriteSite {
   objectId: number;
   objectDisplay: string;
   routine: string;
-  /** Workspace-relative path (the `ws:` prefix is stripped), 1-based line (al-sem reports 0-based; converted in effectsOf). */
+  /** Workspace-relative path (the `ws:` prefix is stripped), 1-based line. */
   file: string;
   line: number;
   /** al-sem tempState: known(false) | known(true) | unknown. */
@@ -108,7 +106,7 @@ const obj = (v: unknown): Record<string, unknown> | undefined =>
 class SoftFail extends Error {}
 
 /** Parses an alsem envelope of `kind`, failing soft (SoftFail) on bad JSON, wrong kind or an unknown schema major. */
-function parseEnvelope(stdout: string, kind: string): { version: string; payload: Record<string, unknown> } {
+function parseEnvelope(stdout: string, kind: "query.touches" | "query.effects"): { version: string; payload: Record<string, unknown> } {
   let json: Record<string, unknown> | undefined;
   try {
     json = obj(JSON.parse(stdout));
@@ -117,8 +115,8 @@ function parseEnvelope(stdout: string, kind: string): { version: string; payload
   }
   if (!json || json["kind"] !== kind) throw new SoftFail(`alsem output kind '${String(json?.["kind"])}' is not '${kind}'`);
   const schema = str(json["schemaVersion"]) ?? "";
-  if (Number.parseInt(schema, 10) !== ALSEM_QUERY_SCHEMA_MAJOR) {
-    throw new SoftFail(`alsem ${kind} schemaVersion '${schema}' is not supported (this reader knows major ${ALSEM_QUERY_SCHEMA_MAJOR})`);
+  if (Number.parseInt(schema, 10) !== ALSEM_SCHEMA_MAJOR[kind]) {
+    throw new SoftFail(`alsem ${kind} schemaVersion '${schema}' is not supported (this reader knows major ${ALSEM_SCHEMA_MAJOR[kind]})`);
   }
   const payload = obj(json["payload"]);
   if (!payload) throw new SoftFail(`alsem ${kind} output has no payload`);
@@ -149,36 +147,24 @@ const STABLE_ID = /:([A-Za-z]+):(\d+)#/;
 
 /** `tableId` = the watched table's al-sem id: a routine that touches it may also write other tables, whose effects must not leak into the set. */
 function effectsOf(payload: Record<string, unknown>, tableId: string | undefined): RawEffect[] {
-  const list = payload["effects"];
-  if (!Array.isArray(list)) return [];
   const out: RawEffect[] = [];
-  for (const raw of list) {
-    const e = obj(raw);
-    const op = str(e?.["op"]);
-    if (!e || !op || !WRITE_OPS.has(op.toLowerCase())) continue;
-    const origin = obj(e["origin"]);
-    const routine = obj(origin?.["routine"]);
-    const anchor = obj(origin?.["anchor"]);
-    const id = STABLE_ID.exec(str(routine?.["stableId"]) ?? "");
-    const anchorLine = anchor?.["line"];
-    if (!id || typeof anchorLine !== "number") continue;
-    const unknownBucket = e["isUnknownBucket"] === true;
-    if (!unknownBucket && str(e["tableId"]) !== tableId) continue;
-    // WIRE: al-sem anchor line/column are 0-based (fixture: Insert on file line 8 -> 7); the tool surface is 1-based.
-    const line = anchorLine + 1;
+  for (const e of queryEffects(payload)) {
+    if (!WRITE_OPS.has(e.op.toLowerCase())) continue;
+    const id = STABLE_ID.exec(e.routine.stableId);
+    if (!id || (e.table && e.table.id !== tableId)) continue;
     out.push({
-      operationId: str(e["operationId"]) ?? `${id[1]}:${id[2]}:${line}:${op}`,
-      unknownBucket,
+      operationId: e.operationId ?? `${id[1]}:${id[2]}:${e.line}:${e.op}`,
+      unknownBucket: e.table === null,
       site: {
-        operation: op,
+        operation: e.op,
         objectType: id[1]!,
         objectId: Number(id[2]),
-        objectDisplay: str(routine?.["objectDisplay"]) ?? "",
-        routine: str(routine?.["display"]) ?? "",
-        file: (str(anchor?.["file"]) ?? "").replace(/^ws:/, ""),
-        line,
-        tempState: str(e["tempState"]) ?? "unknown",
-        via: str(e["via"]) ?? "",
+        objectDisplay: e.routine.objectDisplay,
+        routine: e.routine.display,
+        file: e.file.replace(/^ws:/, ""),
+        line: e.line,
+        tempState: e.tempState,
+        via: e.via,
       },
     });
   }
@@ -220,7 +206,7 @@ export function createAlSemStaticWritersProvider(
       const appId = await appIdOf(project);
       const selectors = [...(appId ? [`${appId}/table/${tableId}`] : []), ...(tableName ? [tableName] : [])];
       if (selectors.length === 0) throw new SoftFail("no app.json id or table name to build an alsem table selector from");
-      const query = async (kind: string, args: string[]) =>
+      const query = async (kind: "query.touches" | "query.effects", args: string[]) =>
         parseEnvelope((await run(binary, ["query", ...args, project, "--format", "json", "--deterministic"])).stdout, kind);
 
       let version = "";

@@ -1,14 +1,35 @@
 {
-  "alsemVersion": "1.5.0",
+  "alsemVersion": "3.1.0",
   "deterministic": true,
   "generatedAt": "1970-01-01T00:00:00Z",
   "kind": "query.effects",
   "payload": {
+    "dependencies": {
+      "mode": "crossApp"
+    },
+    "dependencyCount": 5,
+    "dependencyFingerprint": "apps-v1:f38ec69e346a353c",
+    "lineBase": 1,
+    "result": {
+      "scope": {
+        "analysis": "notAnalyzed",
+        "assumptions": [
+          "loaded program; unloaded implementations and subscribers are not enumerated"
+        ],
+        "limits": [],
+        "reasons": [
+          "the input did not resolve"
+        ],
+        "scope": "dependencies: 5 apps",
+        "universe": "cross-app"
+      }
+    },
     "routine": {
       "candidates": [],
+      "nearest": [],
       "resolution": "unmatched",
       "selector": "Asp Work.Nope"
     }
   },
-  "schemaVersion": "1.0.0"
+  "schemaVersion": "5.0.0"
 }

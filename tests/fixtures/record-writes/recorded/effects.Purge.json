@@ -1,52 +1,197 @@
 {
-  "alsemVersion": "1.5.0",
+  "alsemVersion": "3.1.0",
   "deterministic": true,
   "generatedAt": "1970-01-01T00:00:00Z",
   "kind": "query.effects",
   "payload": {
+    "defaults": {
+      "via": "direct"
+    },
+    "dependencies": {
+      "mode": "crossApp"
+    },
+    "dependencyCount": 5,
+    "dependencyFingerprint": "apps-v1:f38ec69e346a353c",
     "effectCount": 1,
     "effects": [
       {
-        "isUnknownBucket": false,
         "op": "DeleteAll",
-        "operationId": "64dd4cea638afcf3/228bc8d6ea795676ff475ccbfa17b8dede65abcaa1d0f7c7666223e251eb95e7/op0",
+        "operationId": "8379a2d489162cbf/228bc8d6ea795676ff475ccbfa17b8dede65abcaa1d0f7c7666223e251eb95e7/op0",
         "origin": {
-          "anchor": {
-            "column": 8,
-            "file": "ws:src/LedgerWriter.Codeunit.al",
-            "line": 24
-          },
-          "routine": {
-            "anchor": {
-              "column": 4,
-              "file": "ws:src/LedgerWriter.Codeunit.al",
-              "line": 20
-            },
-            "display": "Purge",
-            "objectDisplay": "Codeunit RW Ledger Writer",
-            "stableId": "3c1b8a52-7d4e-4f0a-9b6e-2a5d9c7e1f43:Codeunit:50171#79afcd10d48da8dd35beb0651aa7ea53f51b65eaf1f2af6918dd07ea1337a60a"
-          }
+          "column": 8,
+          "file": "f:1",
+          "line": 25,
+          "role": "operation",
+          "routine": "r:1"
         },
-        "tableId": "3c1b8a52-7d4e-4f0a-9b6e-2a5d9c7e1f43/table/50170",
-        "tableName": "RW Ledger",
-        "tempState": "known(false)",
-        "via": "direct"
+        "table": "t:1",
+        "tempState": "not temporary"
       }
     ],
+    "files": {
+      "f:1": {
+        "display": "ws:src/LedgerWriter.Codeunit.al",
+        "file": "ws:src/LedgerWriter.Codeunit.al"
+      }
+    },
+    "lineBase": 1,
+    "result": {
+      "scope": {
+        "analysis": "complete",
+        "assumptions": [
+          "loaded program; unloaded implementations and subscribers are not enumerated"
+        ],
+        "families": {
+          "beyondDependencyCalls": {
+            "blockers": {
+              "callNotResolved": 0,
+              "interfaceDispatchOpenWorld": 0
+            },
+            "depth": "wholeCone",
+            "inventory": "exhaustive",
+            "reasons": []
+          },
+          "locks": {
+            "blockers": {
+              "callNotResolved": 0,
+              "interfaceDispatchOpenWorld": 0
+            },
+            "depth": "wholeCone",
+            "inventory": "exhaustive",
+            "reasons": []
+          },
+          "reads": {
+            "blockers": {
+              "callNotResolved": 0,
+              "interfaceDispatchOpenWorld": 0
+            },
+            "depth": "wholeCone",
+            "inventory": "exhaustive",
+            "reasons": []
+          },
+          "validate": {
+            "blockers": {
+              "callNotResolved": 0,
+              "interfaceDispatchOpenWorld": 0
+            },
+            "depth": "wholeCone",
+            "inventory": "exhaustive",
+            "reasons": []
+          },
+          "writes": {
+            "blockers": {
+              "callNotResolved": 0,
+              "interfaceDispatchOpenWorld": 0
+            },
+            "depth": "wholeCone",
+            "inventory": "exhaustive",
+            "reasons": []
+          }
+        },
+        "limits": [],
+        "reasons": [],
+        "scope": "reads, locks, validate, writes: the whole cone, no dependency code entered; operations and routes the literal arguments rule out are listed and marked (explain and prove drop them); dependencies: 5 apps",
+        "universe": "cross-app"
+      }
+    },
     "routine": {
       "resolution": "resolved",
-      "routine": {
+      "routine": "r:1",
+      "selector": "3c1b8a52-7d4e-4f0a-9b6e-2a5d9c7e1f43:Codeunit:50171#79afcd10d48da8dd35beb0651aa7ea53f51b65eaf1f2af6918dd07ea1337a60a"
+    },
+    "routines": {
+      "r:1": {
         "anchor": {
           "column": 4,
           "file": "ws:src/LedgerWriter.Codeunit.al",
-          "line": 20
+          "line": 21,
+          "role": "definition"
         },
         "display": "Purge",
-        "objectDisplay": "Codeunit RW Ledger Writer",
+        "objectDisplay": "Codeunit \"RW Ledger Writer\"",
+        "selector": "Codeunit \"RW Ledger Writer\"::Purge",
+        "signature": "()",
         "stableId": "3c1b8a52-7d4e-4f0a-9b6e-2a5d9c7e1f43:Codeunit:50171#79afcd10d48da8dd35beb0651aa7ea53f51b65eaf1f2af6918dd07ea1337a60a"
+      }
+    },
+    "summary": {
+      "beyondDependencyCalls": [],
+      "beyondWrites": {
+        "dependencyCalls": 0,
+        "routinesEntered": 0,
+        "sites": 0,
+        "tables": 0,
+        "tablesOnlyBeyond": 0
       },
-      "selector": "3c1b8a52-7d4e-4f0a-9b6e-2a5d9c7e1f43:Codeunit:50171#79afcd10d48da8dd35beb0651aa7ea53f51b65eaf1f2af6918dd07ea1337a60a"
+      "byTable": [
+        {
+          "beyond": [],
+          "class": "physical",
+          "first": {
+            "operationId": "8379a2d489162cbf/228bc8d6ea795676ff475ccbfa17b8dede65abcaa1d0f7c7666223e251eb95e7/op0"
+          },
+          "literalRuledOut": 0,
+          "ops": {
+            "DeleteAll": 1
+          },
+          "table": "RW Ledger",
+          "tableId": "3c1b8a52-7d4e-4f0a-9b6e-2a5d9c7e1f43/table/50170"
+        }
+      ],
+      "callerDependent": {
+        "operations": 0,
+        "tables": 0
+      },
+      "literalRoutes": {
+        "coneRoute": 0,
+        "notInCone": 0,
+        "notJudged": 1,
+        "otherRoute": 0,
+        "ruledOut": 0
+      },
+      "locks": {
+        "operations": 0,
+        "tables": 0
+      },
+      "reads": {
+        "operations": 0,
+        "tables": 0
+      },
+      "scope": "whole-cone",
+      "tableNotResolved": {
+        "operations": 0,
+        "recordRef": {
+          "operations": 0,
+          "routines": 0
+        },
+        "routines": 0
+      },
+      "temporary": {
+        "operations": 0,
+        "routines": 0,
+        "tables": 0
+      },
+      "unclassified": {
+        "operations": 0,
+        "ops": {}
+      },
+      "validate": {
+        "operations": 0,
+        "tables": 0
+      },
+      "writes": {
+        "knownPersistent": 1,
+        "operations": 1,
+        "tables": 1,
+        "tempStateUnknown": 0
+      }
+    },
+    "tables": {
+      "t:1": {
+        "id": "3c1b8a52-7d4e-4f0a-9b6e-2a5d9c7e1f43/table/50170",
+        "name": "RW Ledger"
+      }
     }
   },
-  "schemaVersion": "1.0.0"
+  "schemaVersion": "5.0.0"
 }

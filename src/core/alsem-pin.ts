@@ -6,9 +6,9 @@ export interface AlSemPin {
 }
 
 export const ALSEM_PIN: AlSemPin = {
-  version: "1.7.1",
+  version: "3.1.0",
   assets: {
-    "linux-x64": { name: "alsem-linux-x64", sha256: "739dbf4d2816343ca5859aad8dc38f242f5a5c6f5ab89c63d053cc1674904089", size: 31615976 },
-    "win32-x64": { name: "alsem-windows-x64.exe", sha256: "fba4bf66a246eee711f1faa87f7dda8e2b2016f457d65cac52a1e07ecc83a046", size: 30598384 },
+    "linux-x64": { name: "alsem-linux-x64", sha256: "fc15e12feb33a0e6506316bd5fcbb86044ca32783f1ba366c43876c9bea083c1", size: 44905776 },
+    "win32-x64": { name: "alsem-windows-x64.exe", sha256: "b228216f8c4c036a8b0504e903b608795ea85de0222cc648b5d4b75162960eaf", size: 39311600 },
   },
 };

@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -11,8 +10,9 @@ import {
 } from "../../src/core/alsem-writes";
 import { ALSEM_ENV_VAR } from "../../src/core/call-graph";
 import type { RecordWriteWriterGroup } from "../../src/core/record-write-triage";
+import { pinnedAlsem } from "../fixtures/pinned-alsem";
 
-// Replays real `alsem query` output recorded from tests/fixtures/record-writes (al-sem 1.5.0, 2c48e56f).
+// Replays real `alsem query` output recorded from tests/fixtures/record-writes.
 const fixture = resolve("tests/fixtures/record-writes");
 const recorded = (name: string) => readFileSync(join(fixture, "recorded", name), "utf8");
 const APP_ID = "3c1b8a52-7d4e-4f0a-9b6e-2a5d9c7e1f43";
@@ -42,7 +42,7 @@ describe("static writer set from recorded al-sem output", () => {
   test("writes only, temporary excluded, inherited duplicates folded, unknown bucket kept apart", async () => {
     const { writers, warnings } = await createAlSemStaticWritersProvider({}, replay())(request);
     expect(warnings).toEqual([]);
-    expect(writers!.alsemVersion).toBe("1.5.0");
+    expect(writers!.alsemVersion).toBe(JSON.parse(recorded("touches.table.json")).alsemVersion);
     expect(writers!.table).toEqual({ selector: `${APP_ID}/table/50170`, name: "RW Ledger" });
     expect(writers!.sites.map(label).sort()).toEqual([
       "Codeunit RW Ledger Writer.Adjust Modify@17",
@@ -57,7 +57,7 @@ describe("static writer set from recorded al-sem output", () => {
       "Codeunit RW Mixed Writer.DynPlusOther Insert@23",
     ]);
     expect(writers!.caveats.join(" ")).toContain("not a column");
-    expect(writers!.caveats.join(" ")).toContain("#9");
+    expect(writers!.sites.every((s) => s.tempState === "known(false)")).toBe(true);
   });
 
   test("includeTemporary keeps the temporary-record write", async () => {
@@ -74,7 +74,7 @@ describe("static writer set from recorded al-sem output", () => {
     expect(writers!.sites.map(label).filter((l) => l.includes("DynPlusOther"))).toEqual([]);
   });
 
-  test("site lines are 1-based file lines (al-sem anchors are 0-based)", async () => {
+  test("site lines are 1-based file lines", async () => {
     const { writers } = await createAlSemStaticWritersProvider({}, replay())({ ...request, includeTemporary: true });
     expect(writers!.sites.length).toBeGreaterThan(0);
     for (const site of [...writers!.sites, ...writers!.unknownBucketSites]) {
@@ -114,8 +114,8 @@ describe("static writer set from recorded al-sem output", () => {
 
   test("an unknown schema major, wrong kind or non-JSON fails soft", async () => {
     for (const stdout of [
-      JSON.stringify({ kind: "query.touches", schemaVersion: "2.0.0", payload: {} }),
-      JSON.stringify({ kind: "query.effects", schemaVersion: "1.0.0", payload: {} }),
+      JSON.stringify({ kind: "query.touches", schemaVersion: "99.0.0", payload: {} }),
+      JSON.stringify({ kind: "query.effects", schemaVersion: "5.0.0", payload: {} }),
       "not json",
     ]) {
       const { writers, warnings } = await createAlSemStaticWritersProvider({}, async () => ({ stdout, exitCode: 0 }))(request);
@@ -172,19 +172,8 @@ describe("static versus observed diff", () => {
   });
 });
 
-function liveAlsem(): string | undefined {
-  const binary = process.env[ALSEM_ENV_VAR]?.trim() || "alsem";
-  const probe = spawnSync(binary, ["--help"], { encoding: "utf8", windowsHide: true });
-  return probe.status === 0 && probe.stdout.includes("query") ? binary : undefined;
-}
-
-describe("live alsem (skipped unless alsem is installed)", () => {
-  const binary = liveAlsem();
-  test.if(binary !== undefined)("the live static set equals the one built from recorded output", async () => {
-    const live = await createAlSemStaticWritersProvider({ [ALSEM_ENV_VAR]: binary })(request);
-    const recordedSet = await createAlSemStaticWritersProvider({}, replay())(request);
-    expect(live.warnings).toEqual([]);
-    expect(live.writers!.sites.map(label).sort()).toEqual(recordedSet.writers!.sites.map(label).sort());
-    expect(live.writers!.unknownBucketSites.map(label)).toEqual(recordedSet.writers!.unknownBucketSites.map(label));
-  });
-});
+test.skipIf(!pinnedAlsem)("live (pinned al-sem): the static set equals the one built from recorded output", async () => {
+  const all = { ...request, includeTemporary: true };
+  const live = await createAlSemStaticWritersProvider({ [ALSEM_ENV_VAR]: pinnedAlsem })(all);
+  expect(live).toEqual(await createAlSemStaticWritersProvider({}, replay())(all));
+}, 60_000);

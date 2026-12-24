@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { spawnSync } from "node:child_process";
 import { createAlSemBreakEffects, runForStdout, type StdoutRunner } from "../../src/core/break-effects";
+import { pinnedAlsem } from "../fixtures/pinned-alsem";
 
 const FIX = resolve(import.meta.dir, "../fixtures/alsem-prove");
 const rec = (name: string) => readFileSync(join(FIX, "recorded", name), "utf8");
@@ -10,7 +10,10 @@ const rec = (name: string) => readFileSync(join(FIX, "recorded", name), "utf8");
 /** Replays recorded alsem output keyed by (subcommand, routine selector/stable id, question). */
 function replay(calls: string[][] = []): StdoutRunner {
   const ids = new Map<string, string>();
-  for (const m of ["post", "validate"]) ids.set(JSON.parse(rec(`effects.${m}.json`)).payload.routine.routine.stableId, m);
+  for (const m of ["post", "validate"]) {
+    const { routine, routines } = JSON.parse(rec(`effects.${m}.json`)).payload;
+    ids.set(routines[routine.routine].stableId, m);
+  }
   return async (_binary, args) => {
     calls.push(args);
     if (args[0] === "query") {
@@ -31,14 +34,14 @@ describe("break effects", () => {
     expect(out.status).toBe("ok");
     expect(out.tableWrites).toEqual([{ op: "Insert", table: "Asp Entry", via: "direct", temporary: "known(false)" }]);
     expect(out.proofs?.mayCommit).toMatchObject({ answer: "yes", coverageComplete: true, unresolvedCallsites: 0 });
-    expect(out.proofs?.throwsError.answer).toBe("no");
+    expect(out.proofs?.throwsError.answer).toBe("yes"); // the Insert raises an error itself when the record exists
     expect(out.proofs?.reachesUi.answer).toBe("no");
     expect(out.limits?.some((l) => l.includes("runtime errors"))).toBe(true);
     expect(calls.filter((c) => c[0] === "prove").map((c) => c[3]).sort()).toEqual(["may-commit", "reaches-ui", "throws-error"]);
   });
 
   test("reads in the effects list (Get, FindLast) are not table writes", async () => {
-    // WIRE: `alsem query effects` lists every DB operation, reads included (recorded al-sem 1.5.0:
+    // WIRE: `alsem query effects` lists every DB operation, reads included (recorded:
     // Get + Modify). Live 2026-10-13 a break in RealWrite reported FindLast as a write.
     const adjust = readFileSync(resolve(import.meta.dir, "../fixtures/record-writes/recorded/effects.Adjust.json"), "utf8");
     const out = await createAlSemBreakEffects({}, async (_b, args) =>
@@ -76,7 +79,7 @@ describe("break effects", () => {
   });
 
   test("unknown schema major fails soft", async () => {
-    const bumped = rec("effects.post.json").replace('"schemaVersion": "1.0.0"', '"schemaVersion": "2.0.0"');
+    const bumped = JSON.stringify({ ...JSON.parse(rec("effects.post.json")), schemaVersion: "99.0.0" });
     const out = await createAlSemBreakEffects({}, async () => ({ stdout: bumped }))(frame("Post"));
     expect(out.status).toBe("failed");
     expect(out.message).toContain("not supported");
@@ -88,15 +91,11 @@ describe("break effects", () => {
   });
 });
 
-// Live: runs the real alsem (BC_DEV_ALSEM, else alsem on PATH) against the fixture; skipped when none runs.
-const alsem = (() => { const b = process.env["BC_DEV_ALSEM"]?.trim() || "alsem"; return spawnSync(b, ["--version"], { windowsHide: true }).status === 0 ? b : undefined; })();
-describe.skipIf(!alsem)("break effects (live alsem)", () => {
-  test("Post commits and writes, Overloaded is ambiguous", async () => {
-    const provider = createAlSemBreakEffects({ BC_DEV_ALSEM: alsem }, runForStdout);
-    const post = await provider(frame("Post"));
-    expect(post.status).toBe("ok");
-    expect(post.proofs?.mayCommit.answer).toBe("yes");
-    expect(post.tableWrites?.[0]?.table).toBe("Asp Entry");
-    expect((await provider(frame("Overloaded"))).status).toBe("ambiguous");
-  });
+describe.skipIf(!pinnedAlsem)("break effects (live, pinned al-sem)", () => {
+  test("every recorded routine gets the same answer live", async () => {
+    const live = createAlSemBreakEffects({ BC_DEV_ALSEM: pinnedAlsem }, runForStdout);
+    for (const routine of ["Post", "Validate", "Overloaded", "Nope"]) {
+      expect(await live(frame(routine))).toEqual(await createAlSemBreakEffects({}, replay())(frame(routine)));
+    }
+  }, 60_000);
 });

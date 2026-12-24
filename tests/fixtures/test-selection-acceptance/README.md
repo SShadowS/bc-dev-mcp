@@ -41,10 +41,8 @@ the same way as the test-selection fixture's. It has 2 `Event` edges and 6 `Inte
 **no `Run` edge**. altool records `Codeunit.Run(Codeunit::"Acc Nightly Recalc")` as a `Direct` edge
 to the built-in `Codeunit # Run`, so `Acc Nightly Recalc` is reachable only through coverage history.
 
-`call-graph.al-sem.jsonl` is `alsem graph` output (schema `al-sem.callgraph` v1; al-sem branch
-`issue-63` at `40613433`, release build, 2026-10-13), recorded with
-`ALCH_DRIVER_VERSION_OVERRIDE="al-sem issue-63 (40613433)"` so a re-record does not churn the engine
-field. 92 nodes and 94 edges: 3 `Interface` edges from `TaxAmount`, 2 `Event` edges, and the D4 chain
+`call-graph.al-sem.jsonl` is `alsem graph` output (schema `al-sem.callgraph` v1, al-sem 3.1.0),
+re-recorded with `bun scripts/record-alsem-fixtures.ts`. 92 nodes and 94 edges: 3 `Interface` edges from `TaxAmount`, 2 `Event` edges, and the D4 chain
 `RecalcNightly -Run-> Acc Nightly Recalc (object) -Trigger(lifecycle)-> OnRun -Direct-> ApplyDecay`.
 No `.alpackages` here, so `meta.apps` lists the Microsoft apps as `missing`; nothing in the fixture
 calls them.

@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { spawnSync } from "node:child_process";
 import { ALSEM_ENV_VAR } from "../../src/core/call-graph";
 import { createAlSemRiskProvider, findRisk, parseAlSemDigest, sortByRisk, type RiskSubject, type RoutineRisk } from "../../src/core/risk";
+import { dependencyWorkspace } from "../fixtures/alsem-deps-packages";
+import { pinnedAlsem } from "../fixtures/pinned-alsem";
 
 const fixture = join(import.meta.dir, "..", "fixtures", "alsem-risk");
 const recorded = readFileSync(join(fixture, "digest.json"), "utf8");
@@ -18,22 +19,31 @@ describe("alsem digest risk", () => {
     expect(risk("PostOrder", 3)).toMatchObject({ level: "commits", commits: true, writes: ["Risk Order"], summary: "commits; writes Risk Order" });
     expect(risk("ResetAmount", 13)).toMatchObject({ level: "writes", summary: "writes Risk Order" });
     expect(risk("CheckAmount", 22)).toMatchObject({ level: "error-ui", errors: true });
-    // al-sem lists only routines with effects: an effect-free routine has no entry, hence no risk field.
-    expect(findRisk(entries, subject("Double", 28))).toBeUndefined();
+    expect(risk("Double", 28)).toMatchObject({ level: "none", writes: [] });
   });
 
-  test("a temp-only write (al-sem 1.7.0 tempState known(true)) is not a write", () => {
-    const write = (tempState: string) => ({ type: "DB_INSERT", detail: { resourceDisplay: "Risk Order", tempState } });
-    const doc = { kind: "digest", schemaVersion: "1.4.0", payload: { entries: [{
-      routine: { stableId: "a:Codeunit:50990#x", display: "Fill", anchor: { file: "ws:src/RiskOps.Codeunit.al", line: 0 } },
-      effects: [write("known(true)")],
-    }, {
-      routine: { stableId: "a:Codeunit:50990#y", display: "Mixed", anchor: { file: "ws:src/RiskOps.Codeunit.al", line: 9 } },
-      effects: [write("known(true)"), write("unknown")],
-    }] } };
-    const [fill, mixed] = parseAlSemDigest(JSON.stringify(doc));
-    expect(fill!.risk).toMatchObject({ level: "none", writes: [] });
-    expect(mixed!.risk).toMatchObject({ level: "writes", writes: ["Risk Order"] });
+  test("a temp-only write and one the literal arguments rule out are not writes", () => {
+    const write = (tempState: string, status = "live") => ({ effect: "e:1", status, detail: { tempState } });
+    const entry = (hash: string, display: string, effects: unknown[]) =>
+      ({ routine: { stableId: `a:Codeunit:50990#${hash}`, display, anchor: { file: "ws:src/RiskOps.Codeunit.al", line: 1 } }, effects });
+    const doc = { kind: "digest", schemaVersion: "5.0.0", payload: {
+      effects: { "e:1": { type: "DB_INSERT", detail: { resourceId: "a/table/1", resourceDisplay: "Risk Order" } } },
+      entries: [
+        entry("x", "Fill", [write("temporary")]),
+        entry("y", "Mixed", [write("temporary"), write("not resolved")]),
+        entry("z", "Dead", [write("not temporary", "literal-dead")]),
+      ],
+    } };
+    expect(parseAlSemDigest(JSON.stringify(doc)).map((e) => [e.display, e.risk.level, e.risk.writes])).toEqual([
+      ["Fill", "none", []], ["Mixed", "writes", ["Risk Order"]], ["Dead", "none", []],
+    ]);
+  });
+
+  // Writes behind one dependency call are one digest row that lists its tables in `resources`.
+  const dependencyWrites = { level: "commits", commits: true, writes: ["Dep Item", "Dep Second"] };
+  test("names the tables written through a dependency call", () => {
+    const [entry] = parseAlSemDigest(readFileSync(join(fixture, "../alsem-dep-writes/digest.json"), "utf8"));
+    expect({ ...entry!.risk, writes: entry!.risk.writes.sort() }).toMatchObject(dependencyWrites);
   });
 
   test("the object type takes part in the join (table 50990 is not codeunit 50990)", () => {
@@ -65,8 +75,8 @@ describe("alsem digest risk", () => {
   });
 
   test("rejects another kind or schema major", () => {
-    expect(() => parseAlSemDigest(recorded.replace('"kind": "digest"', '"kind": "prove"'))).toThrow("not 'digest'");
-    expect(() => parseAlSemDigest(recorded.replace('"schemaVersion": "1.3.0"', '"schemaVersion": "2.0.0"'))).toThrow("not supported");
+    expect(() => parseAlSemDigest(JSON.stringify({ ...JSON.parse(recorded), kind: "prove" }))).toThrow("not 'digest'");
+    expect(() => parseAlSemDigest(JSON.stringify({ ...JSON.parse(recorded), schemaVersion: "99.0.0" }))).toThrow("not supported");
   });
 
   test("provider fails soft: missing alsem and bad output become one warning", async () => {
@@ -87,16 +97,22 @@ describe("alsem digest risk", () => {
       writeFileSync(args[args.indexOf("--out") + 1]!, recorded);
     });
     const digest = await provider(fixture, ["a.al", "b.al"]);
-    expect(digest.entries.length).toBe(3);
+    expect(digest.entries.length).toBe(4);
     expect(seen[0]).toBe("alsem-x");
     expect(seen.filter((a) => a === "--file")).toHaveLength(2);
   });
 
-  const alsem = (() => { const b = process.env[ALSEM_ENV_VAR]?.trim() || "alsem"; return spawnSync(b, ["--version"], { windowsHide: true }).status === 0 ? b : undefined; })();
-  test.skipIf(!alsem)("live alsem digest matches the recorded risk levels", async () => {
-    const digest = await createAlSemRiskProvider({ [ALSEM_ENV_VAR]: alsem })(fixture, ["src/RiskOps.Codeunit.al"]);
-    expect(digest.warnings).toEqual([]);
-    expect(findRisk(digest.entries, subject("PostOrder", 3))?.level).toBe("commits");
-    expect(findRisk(digest.entries, subject("ResetAmount", 13))?.level).toBe("writes");
-  });
+  test.skipIf(!pinnedAlsem)("live (pinned al-sem): the digest equals the recorded one, dependency writes included", async () => {
+    const provider = createAlSemRiskProvider({ [ALSEM_ENV_VAR]: pinnedAlsem });
+    expect(await provider(fixture, ["src/RiskOps.Codeunit.al"])).toMatchObject({ entries, warnings: [] });
+    const workspace = dependencyWorkspace(join(fixture, "../alsem-dep-writes"));
+    try {
+      const digest = await provider(workspace, ["src/DepWrites.Codeunit.al"]);
+      expect(digest.warnings).toEqual([]);
+      const risk = digest.entries.find((e) => e.display === "StoresThroughDependency")!.risk;
+      expect({ ...risk, writes: risk.writes.sort() }).toMatchObject(dependencyWrites);
+    } finally {
+      rmSync(workspace, { recursive: true, force: true });
+    }
+  }, 60_000);
 });

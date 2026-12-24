@@ -1,6 +1,6 @@
 {
-  "alsemVersion": "1.5.0",
-  "deterministic": false,
+  "alsemVersion": "3.1.0",
+  "deterministic": true,
   "diagnostics": [
     {
       "code": "DIAG-dependencies",
@@ -28,7 +28,8 @@
       "severity": "warning"
     }
   ],
-  "generatedAt": "2026-10-13T15:13:46.029Z",
+  "fingerprintScheme": "al-sem/v2",
+  "generatedAt": "1970-01-01T00:00:00Z",
   "kind": "analyze-report",
   "payload": {
     "findings": [
@@ -50,9 +51,9 @@
               "enclosingRoutineId": "22222222-0000-0000-0000-00000000a115:Codeunit:50100#bdeeadea79fa1240b577893bd8868715e756b40a99132a121d64bc558dc8fcf7",
               "range": {
                 "endColumn": 37,
-                "endLine": 14,
+                "endLine": 15,
                 "startColumn": 12,
-                "startLine": 10
+                "startLine": 11
               },
               "sourceUnitId": "ws:src/SlowLoop.Codeunit.al",
               "syntaxKind": "repeat_statement"
@@ -66,21 +67,22 @@
               "enclosingRoutineId": "22222222-0000-0000-0000-00000000a115:Codeunit:50100#bdeeadea79fa1240b577893bd8868715e756b40a99132a121d64bc558dc8fcf7",
               "range": {
                 "endColumn": 37,
-                "endLine": 12,
+                "endLine": 13,
                 "startColumn": 19,
-                "startLine": 12
+                "startLine": 13
               },
               "sourceUnitId": "ws:src/SlowLoop.Codeunit.al",
               "syntaxKind": "call_expression"
             }
           }
         ],
-        "fingerprint": "a97dc5ed1816e668",
+        "fingerprint": "7f0f28a4493f0186",
         "fixHint": {
           "description": "Move the database operation outside the loop, or batch it into a set-based operation.",
           "safety": "medium"
         },
-        "id": "d1/223d1fe038971ae5/f866e30dc0b6539ddfca418a9f8e384fe101eae4c1ef1a4a5c45cd6fe1e99083/223d1fe038971ae5/f866e30dc0b6539ddfca418a9f8e384fe101eae4c1ef1a4a5c45cd6fe1e99083/op3",
+        "id": "d1/7f4ff9d94b71ec8d/f866e30dc0b6539ddfca418a9f8e384fe101eae4c1ef1a4a5c45cd6fe1e99083/7f4ff9d94b71ec8d/f866e30dc0b6539ddfca418a9f8e384fe101eae4c1ef1a4a5c45cd6fe1e99083/op3",
+        "looseFingerprint": "b00be2191793dca4",
         "pathCount": 1,
         "primaryLocation": {
           "column": 20,
@@ -88,7 +90,7 @@
           "line": 13,
           "objectId": "22222222-0000-0000-0000-00000000a115/Codeunit/50100",
           "objectName": "Slow Loop",
-          "routineId": "223d1fe038971ae5/f866e30dc0b6539ddfca418a9f8e384fe101eae4c1ef1a4a5c45cd6fe1e99083",
+          "routineId": "7f4ff9d94b71ec8d/f866e30dc0b6539ddfca418a9f8e384fe101eae4c1ef1a4a5c45cd6fe1e99083",
           "routineName": "SumLines"
         },
         "rootCause": "A loop in SumLines reaches FindFirst on Cust. Ledger Entry (type not loaded).",
@@ -113,9 +115,9 @@
               "enclosingRoutineId": "22222222-0000-0000-0000-00000000a115:Codeunit:50100#58675d50443923c9eb8a4d886365ace27ef4352be89524eb06854d59a5cebda6",
               "range": {
                 "endColumn": 37,
-                "endLine": 39,
+                "endLine": 40,
                 "startColumn": 12,
-                "startLine": 36
+                "startLine": 37
               },
               "sourceUnitId": "ws:src/SlowLoop.Codeunit.al",
               "syntaxKind": "repeat_statement"
@@ -129,21 +131,22 @@
               "enclosingRoutineId": "22222222-0000-0000-0000-00000000a115:Codeunit:50100#58675d50443923c9eb8a4d886365ace27ef4352be89524eb06854d59a5cebda6",
               "range": {
                 "endColumn": 33,
-                "endLine": 38,
+                "endLine": 39,
                 "startColumn": 16,
-                "startLine": 38
+                "startLine": 39
               },
               "sourceUnitId": "ws:src/SlowLoop.Codeunit.al",
               "syntaxKind": "call_expression"
             }
           }
         ],
-        "fingerprint": "ae41b8471a0ee7e5",
+        "fingerprint": "8aaa78f96cdf24b1",
         "fixHint": {
           "description": "Move the database operation outside the loop, or batch it into a set-based operation.",
           "safety": "medium"
         },
-        "id": "d1/223d1fe038971ae5/9ba8f84a303ae28da13029f5a67078049175d484a114e29309bfdd3a32773e70/223d1fe038971ae5/9ba8f84a303ae28da13029f5a67078049175d484a114e29309bfdd3a32773e70/op1",
+        "id": "d1/7f4ff9d94b71ec8d/9ba8f84a303ae28da13029f5a67078049175d484a114e29309bfdd3a32773e70/7f4ff9d94b71ec8d/9ba8f84a303ae28da13029f5a67078049175d484a114e29309bfdd3a32773e70/op1",
+        "looseFingerprint": "b00be2191793dca4",
         "pathCount": 1,
         "primaryLocation": {
           "column": 17,
@@ -151,7 +154,7 @@
           "line": 39,
           "objectId": "22222222-0000-0000-0000-00000000a115/Codeunit/50100",
           "objectName": "Slow Loop",
-          "routineId": "223d1fe038971ae5/9ba8f84a303ae28da13029f5a67078049175d484a114e29309bfdd3a32773e70",
+          "routineId": "7f4ff9d94b71ec8d/9ba8f84a303ae28da13029f5a67078049175d484a114e29309bfdd3a32773e70",
           "routineName": "Unblock"
         },
         "rootCause": "A loop in Unblock reaches Modify on Customer (type not loaded).",
@@ -176,9 +179,9 @@
               "enclosingRoutineId": "22222222-0000-0000-0000-00000000a115:Codeunit:50100#58675d50443923c9eb8a4d886365ace27ef4352be89524eb06854d59a5cebda6",
               "range": {
                 "endColumn": 29,
-                "endLine": 35,
+                "endLine": 36,
                 "startColumn": 11,
-                "startLine": 35
+                "startLine": 36
               },
               "sourceUnitId": "ws:src/SlowLoop.Codeunit.al",
               "syntaxKind": "call_expression"
@@ -192,9 +195,9 @@
               "enclosingRoutineId": "22222222-0000-0000-0000-00000000a115:Codeunit:50100#58675d50443923c9eb8a4d886365ace27ef4352be89524eb06854d59a5cebda6",
               "range": {
                 "endColumn": 37,
-                "endLine": 39,
+                "endLine": 40,
                 "startColumn": 12,
-                "startLine": 36
+                "startLine": 37
               },
               "sourceUnitId": "ws:src/SlowLoop.Codeunit.al",
               "syntaxKind": "repeat_statement"
@@ -208,21 +211,22 @@
               "enclosingRoutineId": "22222222-0000-0000-0000-00000000a115:Codeunit:50100#58675d50443923c9eb8a4d886365ace27ef4352be89524eb06854d59a5cebda6",
               "range": {
                 "endColumn": 33,
-                "endLine": 38,
+                "endLine": 39,
                 "startColumn": 16,
-                "startLine": 38
+                "startLine": 39
               },
               "sourceUnitId": "ws:src/SlowLoop.Codeunit.al",
               "syntaxKind": "call_expression"
             }
           }
         ],
-        "fingerprint": "a10e5348ddb32fd9",
+        "fingerprint": "31f43a3d30a3b6c8",
         "fixHint": {
           "description": "Replace the FindSet+repeat+Modify pattern with ModifyAll on the same filter.",
           "safety": "medium"
         },
-        "id": "d5/223d1fe038971ae5/9ba8f84a303ae28da13029f5a67078049175d484a114e29309bfdd3a32773e70/223d1fe038971ae5/9ba8f84a303ae28da13029f5a67078049175d484a114e29309bfdd3a32773e70/loop0",
+        "id": "d5/7f4ff9d94b71ec8d/9ba8f84a303ae28da13029f5a67078049175d484a114e29309bfdd3a32773e70/7f4ff9d94b71ec8d/9ba8f84a303ae28da13029f5a67078049175d484a114e29309bfdd3a32773e70/loop0",
+        "looseFingerprint": "01b9921ae48a8df2",
         "pathCount": 1,
         "primaryLocation": {
           "column": 17,
@@ -230,7 +234,7 @@
           "line": 39,
           "objectId": "22222222-0000-0000-0000-00000000a115/Codeunit/50100",
           "objectName": "Slow Loop",
-          "routineId": "223d1fe038971ae5/9ba8f84a303ae28da13029f5a67078049175d484a114e29309bfdd3a32773e70",
+          "routineId": "7f4ff9d94b71ec8d/9ba8f84a303ae28da13029f5a67078049175d484a114e29309bfdd3a32773e70",
           "routineName": "Unblock"
         },
         "rootCause": "Unblock loops over Customer and Modifies each row with no conditional branches or inter-record DB calls — ModifyAll on the same filter would issue one SQL statement.",
@@ -238,6 +242,7 @@
         "title": "Loop-and-Modify could be ModifyAll"
       }
     ],
+    "lineBase": 1,
     "summary": {
       "byDetector": {
         "d1-db-op-in-loop": 2,
@@ -360,11 +365,12 @@
           "skipped": {}
         }
       ],
+      "encryptedPackages": [],
       "opaqueApps": [],
       "routinesAnalyzed": 4,
       "sourceUnitsParsed": 1,
       "totalFindings": 3
     }
   },
-  "schemaVersion": "1.1.0"
+  "schemaVersion": "2.0.0"
 }

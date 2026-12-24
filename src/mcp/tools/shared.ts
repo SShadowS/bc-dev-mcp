@@ -28,7 +28,7 @@ export const riskSchema = z.object({
   level: z.enum(["commits", "writes", "error-ui", "none"]).describe("Highest effect found: commits > writes > error-ui > none"),
   summary: z.string().describe("Short text, e.g. 'commits; writes Sales Header'"),
   commits: z.boolean(),
-  writes: z.array(z.string()).describe("Tables the routine inserts, modifies or deletes in (al-sem; Record.Rename is not modelled, al-sem#9)"),
+  writes: z.array(z.string()).describe("Tables the routine inserts, modifies, renames or deletes in (al-sem)"),
   errors: z.boolean(),
   ui: z.boolean(),
   unresolved: z.number().describe("Calls al-sem could not resolve; effects may be incomplete"),

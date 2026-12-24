@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
-import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { discoverTests } from "../../src/core/al-objects";
 import { BasicAuthorizationProvider } from "../../src/core/authorization";
@@ -20,6 +19,8 @@ import {
 } from "../../src/core/test-order-static";
 import type { CodeunitTestGroup, ConnectionConfig } from "../../src/core/types";
 import { fakeHubFactory } from "../fakes/fake-hub";
+import { dependencyWorkspace } from "../fixtures/alsem-deps-packages";
+import { pinnedAlsem } from "../fixtures/pinned-alsem";
 import { orderPollutionHub, POLLUTION_CODEUNIT as CU } from "../fakes/order-pollution-hub";
 
 const demo = join(import.meta.dir, "../../demos/order-pollution");
@@ -75,11 +76,21 @@ describe("static order-pollution prediction (recorded al-sem output, demos/order
     expect(pairs[0]!.reason).toContain("could not resolve");
   });
 
-  test("temp-only writes (al-sem 1.7.0 tempState known(true)) are not polluting writes", () => {
-    const routine = { stableId: `a:Codeunit:${CU}#x`, display: "FillBuffer" };
-    const effect = (tempState: string) => ({ type: "DB_INSERT", detail: { resourceId: "a/table/18", tempState } });
-    expect(digestWrites({ entries: [{ routine, coverage: { status: "complete" }, effects: [effect("known(true)")] }] }).writes.size).toBe(0);
-    expect(digestWrites({ entries: [{ routine, coverage: { status: "complete" }, effects: [effect("known(false)")] }] }).writes.size).toBe(1);
+  test("temp-only writes are not polluting writes", () => {
+    const digestOf = (tempState: string) => ({
+      effects: { "e:1": { type: "DB_INSERT", detail: { resourceId: "a/table/18" } } },
+      entries: [{
+        routine: { stableId: `a:Codeunit:${CU}#x`, display: "FillBuffer" }, coverage: { status: "complete" },
+        effects: [{ effect: "e:1", status: "live", detail: { tempState } }],
+      }],
+    });
+    expect(digestWrites(digestOf("temporary")).writes.size).toBe(0);
+    expect(digestWrites(digestOf("not temporary")).writes.size).toBe(1);
+  });
+
+  test("a write through a dependency call names every table it writes", () => {
+    const digest = digestWrites(payload(readFileSync(join(fixtures, "../alsem-dep-writes/digest.json"), "utf8"), "digest"));
+    expect([...digest.writes.values()].map((tables) => [...tables.values()].map((t) => t?.name).sort())).toEqual([["Dep Item", "Dep Second"]]);
   });
 
   test("isolation: no pair across codeunits, none upward, none from AutoRollback", async () => {
@@ -97,7 +108,7 @@ describe("static order-pollution prediction (recorded al-sem output, demos/order
 
   test("envelope: wrong kind or unknown schema major is a warning, not a parse", () => {
     const env = JSON.parse(fixture("digest.json"));
-    expect(readAlSemEnvelope(JSON.stringify({ ...env, schemaVersion: "2.0.0" }), "digest")).toContain("not supported");
+    expect(readAlSemEnvelope(JSON.stringify({ ...env, schemaVersion: "99.0.0" }), "digest")).toContain("not supported");
     expect(readAlSemEnvelope(fixture("digest.json"), "query.touches")).toContain("is not 'query.touches'");
     expect(readAlSemEnvelope("not json", "digest")).toContain("not JSON");
   });
@@ -106,7 +117,7 @@ describe("static order-pollution prediction (recorded al-sem output, demos/order
     const calls: string[][] = [];
     const r = await createAlSemOrderPredictor({ [ALSEM_ENV_VAR]: "alsem" }, recordedRunner(calls))(demo, await demoSelection());
     expect(r.warnings).toEqual([]);
-    expect(r.prediction?.alsemVersion).toBe("1.5.0");
+    expect(r.prediction?.alsemVersion).toBe(JSON.parse(fixture("digest.json")).alsemVersion);
     expect(pairsOf(r.prediction!.pairs)).toEqual(EXPECTED);
     // Drop the workspace root and the trailing --out <tmp file>.
     expect(calls.map((c) => c.filter((a) => a !== resolve(demo)).slice(0, -2))).toEqual([
@@ -127,11 +138,11 @@ describe("static order-pollution prediction (recorded al-sem output, demos/order
 
     const future: CommandRunner = async (_b, args) => {
       const env = JSON.parse(fixture("digest.json"));
-      writeFileSync(args[args.indexOf("--out") + 1]!, JSON.stringify({ ...env, schemaVersion: "2.0.0" }));
+      writeFileSync(args[args.indexOf("--out") + 1]!, JSON.stringify({ ...env, schemaVersion: "99.0.0" }));
     };
     const unknown = await createAlSemOrderPredictor({}, future)(demo, await demoSelection());
     expect(unknown.prediction).toBeNull();
-    expect(unknown.warnings[0]).toContain("schemaVersion 2.0.0");
+    expect(unknown.warnings[0]).toContain("schemaVersion 99.0.0");
   });
 });
 
@@ -179,18 +190,27 @@ describe("predictions seed the bisect and are explained by it (order-pollution F
   });
 });
 
-/** The alsem binary to run live, when one is installed (BC_DEV_ALSEM or alsem on PATH). */
-function liveAlsem(): string | undefined {
-  const binary = process.env[ALSEM_ENV_VAR]?.trim() || "alsem";
-  const probe = spawnSync(binary, ["digest", "--help"], { encoding: "utf8", windowsHide: true });
-  return probe.status === 0 ? binary : undefined;
-}
+describe.skipIf(!pinnedAlsem)("live (pinned al-sem)", () => {
+  const predictor = createAlSemOrderPredictor({ [ALSEM_ENV_VAR]: pinnedAlsem });
 
-describe("live alsem (skipped unless alsem is installed)", () => {
-  const binary = liveAlsem();
-  test.if(binary !== undefined)("predicts the same pairs from demos/order-pollution as the recorded output", async () => {
-    const r = await createAlSemOrderPredictor({ [ALSEM_ENV_VAR]: binary })(demo, await demoSelection());
+  test("predicts the same pairs from demos/order-pollution as the recorded output", async () => {
+    const r = await predictor(demo, await demoSelection());
     expect(r.warnings).toEqual([]);
     expect(pairsOf(r.prediction!.pairs)).toEqual(EXPECTED);
+  }, 60_000);
+
+  test("a table written through a dependency pairs with the method that reads it", async () => {
+    const workspace = dependencyWorkspace(join(fixtures, "../alsem-dep-writes"));
+    try {
+      const discovered = await discoverTests(workspace);
+      const selection = expandOrderSelection([{ id: 50290 }], discovered).map((m) => ({ ...m, file: discovered[0]!.file }));
+      const r = await predictor(workspace, selection);
+      expect(r.warnings).toEqual([]);
+      expect(r.prediction!.pairs.map((p) => [p.polluter.method, p.victim.method, p.table?.name])).toEqual([
+        ["StoresThroughDependency", "ReadsSecond", "Dep Second"],
+      ]);
+    } finally {
+      rmSync(workspace, { recursive: true, force: true });
+    }
   }, 60_000);
 });

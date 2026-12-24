@@ -1,10 +1,28 @@
 {
-  "alsemVersion": "1.5.0",
+  "alsemVersion": "3.1.0",
   "deterministic": true,
   "generatedAt": "1970-01-01T00:00:00Z",
   "kind": "query.touches",
   "payload": {
+    "dependencies": {
+      "mode": "crossApp"
+    },
+    "dependencyCount": 5,
+    "dependencyFingerprint": "apps-v1:f38ec69e346a353c",
     "direction": "both",
+    "lineBase": 1,
+    "result": {
+      "scope": {
+        "analysis": "complete",
+        "assumptions": [
+          "loaded program; unloaded implementations and subscribers are not enumerated"
+        ],
+        "limits": [],
+        "reasons": [],
+        "scope": "per operation, one routine into dependency code; dependencies: 5 apps",
+        "universe": "cross-app"
+      }
+    },
     "table": {
       "id": "6f1c2b9e-4d3a-4e8b-9a71-0c5d2e8f4b16/table/50160",
       "isUnknownBucket": false,
@@ -13,32 +31,95 @@
       "selector": "6f1c2b9e-4d3a-4e8b-9a71-0c5d2e8f4b16/table/50160"
     },
     "up": {
-      "note": "workspace-global: every routine whose transitive cone touches this table. Scope it with --from <routine> --direction up.",
+      "directSites": {
+        "byFamily": {
+          "keyRelevant": {
+            "byOp": {},
+            "routines": 0,
+            "sites": 0
+          },
+          "locks": {
+            "byOp": {},
+            "routines": 0,
+            "sites": 0
+          },
+          "other": {
+            "byOp": {},
+            "routines": 0,
+            "sites": 0
+          },
+          "reads": {
+            "byOp": {
+              "Count": 1,
+              "IsEmpty": 1
+            },
+            "routines": 1,
+            "sites": 2
+          },
+          "recordWrites": {
+            "byOp": {
+              "Insert": 1
+            },
+            "routines": 1,
+            "sites": 1,
+            "temporary": 0
+          },
+          "validations": {
+            "byOp": {},
+            "routines": 0,
+            "sites": 0
+          }
+        },
+        "dependencyByOp": {},
+        "dependencyRoutines": 0,
+        "dependencySites": 0,
+        "keyRelevant": {},
+        "workspaceByObject": {
+          "Codeunit \"Order Pollution Tests\"": 3
+        },
+        "workspaceByOp": {
+          "Count": 1,
+          "Insert": 1,
+          "IsEmpty": 1
+        },
+        "workspaceRoutines": 2,
+        "workspaceSites": 3
+      },
+      "index": "operations-one-routine-deep",
+      "note": "workspace-global: every workspace routine whose transitive cone touches this table, by the per-operation index (one routine into dependency code). A routine whose only touch is deeper in dependency code, or on a table not resolved, is not listed. Scope it with --from <routine> --direction up.",
       "routineCount": 2,
       "routines": [
         {
           "anchor": {
             "column": 4,
             "file": "ws:src/OrderPollutionTests.Codeunit.al",
-            "line": 59
+            "line": 60,
+            "role": "definition"
           },
           "display": "PolluterCommitsFlag",
-          "objectDisplay": "Codeunit Order Pollution Tests",
+          "objectDisplay": "Codeunit \"Order Pollution Tests\"",
+          "qualifiedDisplay": "Codeunit \"Order Pollution Tests\"::PolluterCommitsFlag",
+          "selector": "Codeunit \"Order Pollution Tests\"::PolluterCommitsFlag",
+          "signature": "()",
           "stableId": "6f1c2b9e-4d3a-4e8b-9a71-0c5d2e8f4b16:Codeunit:50161#0b6b0c9ac0cedfdd283b58c3da96e579817c291fe9190ba40d6db55674fddbbf"
         },
         {
           "anchor": {
             "column": 4,
             "file": "ws:src/OrderPollutionTests.Codeunit.al",
-            "line": 85
+            "line": 86,
+            "role": "definition"
           },
           "display": "VictimExpectsNoFlag",
-          "objectDisplay": "Codeunit Order Pollution Tests",
+          "objectDisplay": "Codeunit \"Order Pollution Tests\"",
+          "qualifiedDisplay": "Codeunit \"Order Pollution Tests\"::VictimExpectsNoFlag",
+          "selector": "Codeunit \"Order Pollution Tests\"::VictimExpectsNoFlag",
+          "signature": "()",
           "stableId": "6f1c2b9e-4d3a-4e8b-9a71-0c5d2e8f4b16:Codeunit:50161#ab361447e3ad44c2575226481718748b79d7b795bff73b8e7c85d0993aa22d06"
         }
       ],
       "scoped": false
     }
   },
-  "schemaVersion": "1.0.0"
+  "schemaVersion": "5.0.0"
 }

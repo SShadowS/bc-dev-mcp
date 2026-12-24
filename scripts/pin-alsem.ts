@@ -1,5 +1,5 @@
 #!/usr/bin/env bun
-// Moves the al-sem pin: bun scripts/pin-alsem.ts v1.7.1
+// Moves the al-sem pin: bun scripts/pin-alsem.ts v3.1.0, then bun scripts/record-alsem-fixtures.ts
 // Reads the release's asset digests (sha256) from the GitHub API and rewrites src/core/alsem-pin.ts.
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";

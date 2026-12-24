@@ -1,10 +1,37 @@
 {
-  "alsemVersion": "1.5.0",
+  "alsemVersion": "3.1.0",
   "deterministic": true,
-  "diagnostics": [],
+  "diagnostics": [
+    {
+      "code": "DIAG-dependencies",
+      "message": "dependency \"Base Application\" (437dbf0e-84ff-417a-965d-ed2bb9650972), declared by \"Alsem Prove Fixture\" at version 28.0.0.0, is missing",
+      "severity": "warning"
+    },
+    {
+      "code": "DIAG-dependencies",
+      "message": "dependency \"System Application\" (63ca2fa4-4f03-4f2b-a480-172fef340d3f), declared by \"Alsem Prove Fixture\" at version 28.0.0.0, is missing",
+      "severity": "warning"
+    },
+    {
+      "code": "DIAG-dependencies",
+      "message": "dependency \"System\" (8874ed3a-0643-4247-9ced-7a7002f7135d), declared by \"Alsem Prove Fixture\" at version 28.0.0.0, is missing",
+      "severity": "warning"
+    },
+    {
+      "code": "DIAG-dependencies",
+      "message": "dependency \"Application\" (c1335042-3002-4257-bf8a-75c898ccb1b8), declared by \"Alsem Prove Fixture\" at version 28.0.0.0, is missing",
+      "severity": "warning"
+    },
+    {
+      "code": "DIAG-dependencies",
+      "message": "dependency \"Business Foundation\" (f3552374-a1f2-4356-848e-196002525837), declared by \"Alsem Prove Fixture\" at version 28.0.0.0, is missing",
+      "severity": "warning"
+    }
+  ],
   "generatedAt": "1970-01-01T00:00:00Z",
   "kind": "prove",
   "payload": {
+    "lineBase": 1,
     "question": "may-commit",
     "result": {
       "answer": "yes",
@@ -17,10 +44,11 @@
             "column": 8,
             "excerpt": "commit",
             "file": "ws:src/AspWork.Codeunit.al",
-            "line": 5,
+            "line": 6,
+            "role": "operation",
             "sourceKind": "source"
           },
-          "factId": "8c357920b1db5a33",
+          "factId": "b83f0dc2a8072ded",
           "guarantees": [
             "COMMIT_REACHABLE",
             "COMMIT_ON_SUCCESS_PATH",
@@ -54,7 +82,7 @@
               "validForRefutation": false
             },
             {
-              "commitOccurrenceId": "8c357920b1db5a33",
+              "commitOccurrenceId": "b83f0dc2a8072ded",
               "interveningBoundary": "none",
               "label": "COMMIT_DOMINATES_RETURN",
               "returnOccurrenceId": "911af8b1cf2bf62a",
@@ -70,26 +98,47 @@
           "viaPathsTruncated": false
         }
       ],
+      "followUps": [],
       "obligations": {
         "analysisGaps": 0,
         "coneTruncated": false,
         "coverageComplete": true,
         "openWorldRows": 0,
-        "unresolvedCallsites": 0
+        "topUnresolvedCallees": [],
+        "unresolvedCallsites": 0,
+        "unresolvedInWorkspace": {
+          "notResolved": 0,
+          "openWorld": 0
+        }
+      },
+      "scope": {
+        "analysis": "complete",
+        "assumptions": [
+          "none (default world: an interface call may reach an implementation that is not loaded)"
+        ],
+        "limits": [],
+        "reasons": [],
+        "scope": "existing effects (what the routine and its callees already do); dependencies: 5 apps",
+        "universe": "cross-app"
       }
     },
     "routine": {
       "anchor": {
         "column": 4,
         "file": "ws:src/AspWork.Codeunit.al",
-        "line": 2,
+        "line": 3,
+        "role": "definition",
         "sourceKind": "source"
       },
       "display": "Post",
-      "objectDisplay": "",
+      "objectDisplay": "Codeunit \"Asp Work\"",
+      "qualifiedDisplay": "Codeunit \"Asp Work\"::Post",
+      "selector": "Codeunit \"Asp Work\"::Post",
+      "signature": "()",
       "stableId": "0b7a3c52-6a41-4e2b-9f3d-5c1e8a7d2f10:Codeunit:50990#69da3a5a5b5b3eb8cca4fa3198c06e2ef39cc161fdb7b807b8dc70586fb47181"
     },
-    "workspaceFingerprint": "6b6482001be18d1f3c5411db9dc21ce795627e563c12e9bb061de2a7731d88b5"
+    "workspaceFingerprint": "22ed22212920a5fbef9e10dd31ca92562b3fa090c8b73be9b37d41f6901fddec"
   },
-  "schemaVersion": "1.2.0"
+  "schemaVersion": "2.11.0",
+  "volatile": []
 }

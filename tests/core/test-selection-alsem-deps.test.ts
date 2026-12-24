@@ -1,19 +1,18 @@
 import { beforeAll, describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
-import { cpSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { readdirSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { discoverAlProcedureIdentities, discoverTestMethodIdentities, type AlProcedureDiscoveryResult, type TestMethodIdentity } from "../../src/core/al-procedures";
 import { ALSEM_ENV_VAR, createAlSemCallGraphProvider, parseAlSemCallGraphJsonl, type CallGraph } from "../../src/core/call-graph";
 import type { GitChangeSet } from "../../src/core/git-changes";
 import { selectTests } from "../../src/core/test-selection";
-import { writeDependencyPackages } from "../fixtures/alsem-deps-packages";
+import { dependencyWorkspace } from "../fixtures/alsem-deps-packages";
+import { pinnedAlsem } from "../fixtures/pinned-alsem";
 
 // Dependencies from the consumer's side (al-sem spec 2026-10-13 §6, §11.5): a workspace over a
 // source-shipping dependency (XDep) and a symbol-only one (SymLib). The offline tests replay the
 // recorded `alsem graph` output (tests/fixtures/test-selection-alsem-deps/call-graph.al-sem.jsonl,
-// recorded from this fixture plus writeDependencyPackages); the live test re-runs alsem when it
-// is installed.
+// recorded from this fixture plus writeDependencyPackages); the live test re-runs the
+// pinned al-sem.
 const fixture = resolve("tests/fixtures/test-selection-alsem-deps");
 let discovered: AlProcedureDiscoveryResult;
 let tests: TestMethodIdentity[];
@@ -56,36 +55,23 @@ describe("selection across dependencies (recorded al-sem graph)", () => {
     expect(warnings).toContain("relies on al-sem's stated assumptions");
   });
 
-  test("a subscriber to a dependency table's platform event falls back (no record operation raises it yet)", () => {
-    const result = select("Ws Hooks.AfterInsert");
-    expect(result.fallbackToAll).toBe(true);
-    expect(result.fallbackReasons.join("\n")).toContain("Dep Item.OnAfterInsertEvent (unraisedPublisher)");
-  });
-
-  test("a table-extension OnAfterInsert falls back (al-sem does not route record operations to it yet)", () => {
-    const result = select("Ws Hooks.ExtAfterInsert");
-    expect(result.fallbackToAll).toBe(true);
-    expect(result.fallbackReasons.join("\n")).toContain("unmodeledRecordTrigger");
+  test("a dependency table's platform event and a table-extension trigger select the test whose Insert raises them", () => {
+    for (const target of ["Ws Hooks.AfterInsert", "Ws Hooks.ExtAfterInsert"]) {
+      const result = select(target);
+      expect(result.fallbackToAll).toBe(false);
+      expect(result.selection.map((s) => [s.method, s.reason])).toEqual([["InsertItem", "event"]]);
+    }
   });
 });
 
-/** The alsem binary to run live, when one is installed. */
-function liveAlsem(): string | undefined {
-  const binary = process.env[ALSEM_ENV_VAR]?.trim() || "alsem";
-  const probe = spawnSync(binary, ["--help"], { encoding: "utf8", windowsHide: true });
-  return probe.status === 0 && probe.stdout.includes("graph") ? binary : undefined;
-}
-
-describe("live alsem (skipped unless alsem is installed)", () => {
-  const binary = liveAlsem();
-  test.if(binary !== undefined)("the provider builds the same structure as the recorded graph", async () => {
-    const work = mkdtempSync(join(tmpdir(), "bcmcp-alsem-deps-"));
-    cpSync(join(fixture, "app.json"), join(work, "app.json"));
-    cpSync(join(fixture, "src"), join(work, "src"), { recursive: true });
-    writeDependencyPackages(work);
-    const live = await createAlSemCallGraphProvider({ [ALSEM_ENV_VAR]: binary })(work);
+test.skipIf(!pinnedAlsem)("live (pinned al-sem): the provider builds the same structure as the recorded graph", async () => {
+  const work = dependencyWorkspace(fixture);
+  try {
+    const live = await createAlSemCallGraphProvider({ [ALSEM_ENV_VAR]: pinnedAlsem })(work);
     const shape = (g: CallGraph) => g.nodes.map((n) => `${n.kind}:${n.objectName}.${n.memberName ?? n.hub ?? ""}:${(n.hiddenCallers ?? []).join(",")}`).sort();
     expect(shape(live)).toEqual(shape(graph));
     expect(live.edges.length).toBe(graph.edges.length);
-  });
-});
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}, 60_000);

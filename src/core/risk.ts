@@ -4,22 +4,19 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { ALSEM_ENV_VAR, runCommand, toolOutput, type CommandRunner } from "./call-graph";
 import { AL_OBJECT_TYPE } from "./al-objects";
+import { ALSEM_SCHEMA_MAJOR, digestEffects, unresolvedCalls, type DigestEffect } from "./alsem-schema";
 
 /*
  * Risk annotation of changed-but-untested routines (al-sem `alsem digest`). Optional enrichment:
  * a missing or failing alsem only adds one warning, never fails a tool.
  *
- * WIRE: `alsem digest <project> --file <f>... --out <file>` (al-sem 1.5.0): envelope
- * {alsemVersion, kind: "digest", schemaVersion: "1.x.y", payload.entries[]}; each entry has
- * routine {display, stableId "<appId>:<ObjectType>:<id>#<hash>", anchor {file "ws:<rel>", line 0-based}},
- * effects[] {type, detail.resourceDisplay (table for DB_*)} and unresolved[].
- * `--diff` is NOT used: al-sem 1.5.0 resolves a hunk to a routine only when the line carries a
- * call/effect site (a changed `x := 0;` or `exit(...)` line resolves nothing), so whole changed
- * files are digested and joined to the changed procedures here by object + name + location.
- * Known al-sem limit: #9 (Record.Rename is not modelled as a write).
+ * WIRE: `alsem digest <project> --file <f>... --out <file>` (al-sem 3.1.0, digest 5.0.0): one
+ * payload.entries[] per routine in the files, effect-free ones included, with routine {display,
+ * stableId "<appId>:<ObjectType>:<id>#<hash>", anchor {file "ws:<rel>", line 1-based, the
+ * declaration}}; its effects are joined in alsem-schema.ts.
+ * Whole changed files are digested (`--file`, not `--diff`) and joined to the changed procedures
+ * here by object + name + location.
  */
-
-export const ALSEM_DIGEST_MAJOR = 1;
 
 export type RiskLevel = "commits" | "writes" | "error-ui" | "none";
 const RANK: Record<RiskLevel, number> = { commits: 3, writes: 2, "error-ui": 1, none: 0 };
@@ -55,19 +52,11 @@ export interface RiskDigest {
 
 export type RiskDigestProvider = (project: string, relativeFiles: string[]) => Promise<RiskDigest>;
 
-const WRITE_EFFECTS = new Set(["DB_INSERT", "DB_MODIFY", "DB_DELETE"]);
 const asRecord = (v: unknown): Record<string, unknown> => (typeof v === "object" && v !== null ? (v as Record<string, unknown>) : {});
 
-function summarize(effects: Record<string, unknown>[], unresolved: number): RoutineRisk {
-  const types = new Set(effects.map((e) => String(e["type"])));
-  const writes = new Set<string>();
-  for (const e of effects) {
-    if (!WRITE_EFFECTS.has(String(e["type"]))) continue;
-    const detail = asRecord(e["detail"]);
-    if (detail["tempState"] === "known(true)") continue; // temp-only write (al-sem >= 1.7.0, #65)
-    const table = detail["resourceDisplay"] ?? detail["resourceId"];
-    writes.add(typeof table === "string" && table !== "" ? table : "unknown table");
-  }
+function summarize(effects: DigestEffect[], unresolved: number): RoutineRisk {
+  const types = new Set(effects.map((e) => e.type));
+  const writes = new Set(effects.flatMap((e) => e.writes.map((t) => t?.name ?? t?.id ?? "unknown table")));
   const commits = types.has("COMMIT");
   const errors = types.has("ERROR_THROW");
   const ui = [...types].some((t) => t.startsWith("UI_") && t !== "UI_ERROR");
@@ -88,10 +77,11 @@ export function parseAlSemDigest(text: string): DigestEntry[] {
   const envelope = asRecord(JSON.parse(text));
   if (envelope["kind"] !== "digest") throw new Error(`al-sem output kind '${String(envelope["kind"])}' is not 'digest'`);
   const major = Number(String(envelope["schemaVersion"]).split(".")[0]);
-  if (major !== ALSEM_DIGEST_MAJOR) {
-    throw new Error(`al-sem digest schemaVersion '${String(envelope["schemaVersion"])}' is not supported (this reader knows major ${ALSEM_DIGEST_MAJOR})`);
+  if (major !== ALSEM_SCHEMA_MAJOR.digest) {
+    throw new Error(`al-sem digest schemaVersion '${String(envelope["schemaVersion"])}' is not supported (this reader knows major ${ALSEM_SCHEMA_MAJOR.digest})`);
   }
-  const entries = asRecord(envelope["payload"])["entries"];
+  const payload = asRecord(envelope["payload"]);
+  const entries = payload["entries"];
   const result: DigestEntry[] = [];
   for (const raw of Array.isArray(entries) ? entries : []) {
     const entry = asRecord(raw);
@@ -100,15 +90,13 @@ export function parseAlSemDigest(text: string): DigestEntry[] {
     if (!id || typeof routine["display"] !== "string") continue;
     const anchor = asRecord(routine["anchor"]);
     const file = typeof anchor["file"] === "string" ? anchor["file"].replace(/^ws:/, "") : "";
-    const effects = (Array.isArray(entry["effects"]) ? entry["effects"] : []).map(asRecord);
-    const unresolved = Array.isArray(entry["unresolved"]) ? entry["unresolved"].length : 0;
     result.push({
       display: routine["display"],
       objectType: id[1]!.toLowerCase(),
       objectId: Number(id[2]),
       file,
-      line: typeof anchor["line"] === "number" ? anchor["line"] + 1 : 0,
-      risk: summarize(effects, unresolved),
+      line: typeof anchor["line"] === "number" ? anchor["line"] : 0,
+      risk: summarize(digestEffects(payload, entry), unresolvedCalls(entry)),
     });
   }
   return result;
@@ -154,13 +142,13 @@ export interface RiskSubject {
   endLine?: number;
 }
 
-/** The digest entry for a changed procedure (al-sem lists only routines with effects; none = no entry): same object type + id + name; overloads and same-named triggers split by location. */
+/** The digest entry for a changed procedure: same object type + id + name; overloads and same-named triggers split by location. */
 export function findRisk(entries: DigestEntry[], subject: RiskSubject): RoutineRisk | undefined {
   const typeName = Object.keys(AL_OBJECT_TYPE).find((k) => AL_OBJECT_TYPE[k] === subject.objectType);
   const same = entries.filter((e) =>
     e.objectId === subject.objectId && e.objectType === typeName && e.display.toLowerCase() === subject.name.toLowerCase());
-  // Always locate, even with one candidate: al-sem skips effect-free routines, so a same-named
-  // overload or field trigger elsewhere in the object would otherwise lend its risk to this one.
+  // Always locate, even with one candidate: a same-named overload or field trigger elsewhere in
+  // the object would otherwise lend its risk to this one.
   const file = subject.relativeFile.replace(/\\/g, "/").toLowerCase();
   // Discovery starts at the first attribute, al-sem at the keyword: the anchor is at or after startLine.
   const inSpan = same.filter((e) =>

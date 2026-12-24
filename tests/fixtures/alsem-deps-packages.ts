@@ -1,4 +1,5 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 /** CRC-32 (IEEE): al-sem's zip reader checks it, unlike app-package.ts's minimal zips. */
@@ -102,6 +103,33 @@ const DEP_SOURCES: Record<string, string> = {
     "}",
     "",
   ].join("\n"),
+  "src/Second.al": [
+    'table 50111 "Dep Second"',
+    "{",
+    "    fields",
+    "    {",
+    '        field(1; "No."; Code[20])',
+    "        {",
+    "        }",
+    "    }",
+    "}",
+    "",
+  ].join("\n"),
+  "src/Store.al": [
+    'codeunit 50102 "Dep Store"',
+    "{",
+    "    procedure Store()",
+    "    var",
+    '        Item: Record "Dep Item";',
+    '        Second: Record "Dep Second";',
+    "    begin",
+    "        Item.Insert();",
+    "        Second.Insert();",
+    "        Commit();",
+    "    end;",
+    "}",
+    "",
+  ].join("\n"),
 };
 
 function appPackage(guid: string, name: string, symbols: unknown, sources: Record<string, string>): Buffer {
@@ -114,6 +142,15 @@ function appPackage(guid: string, name: string, symbols: unknown, sources: Recor
   return Buffer.concat([Buffer.alloc(40), zip]);
 }
 
+/** A temporary copy of a fixture workspace (app.json + src) with both dependency packages. The caller removes it. */
+export function dependencyWorkspace(fixture: string): string {
+  const work = mkdtempSync(join(tmpdir(), "bcmcp-alsem-deps-"));
+  cpSync(join(fixture, "app.json"), join(work, "app.json"));
+  cpSync(join(fixture, "src"), join(work, "src"), { recursive: true });
+  writeDependencyPackages(work);
+  return work;
+}
+
 /** Writes both dependency packages into `<workspace>/.alpackages`. */
 export function writeDependencyPackages(workspace: string): void {
   const dir = join(workspace, ".alpackages");
@@ -123,6 +160,7 @@ export function writeDependencyPackages(workspace: string): void {
     Codeunits: [
       { Id: 50100, Name: "Dep Worker", Methods: [{ Name: "Work", Parameters: [] }] },
       { Id: 50101, Name: "Dep Events", Methods: [] },
+      { Id: 50102, Name: "Dep Store", Methods: [{ Name: "Store", Parameters: [] }] },
     ],
     AppId: DEP_GUID, Name: "XDep", Publisher: "probe", Version: "1.0.0.0",
   }, DEP_SOURCES));

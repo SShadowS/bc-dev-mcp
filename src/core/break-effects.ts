@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { envAlSemBinary, type AlSemBinary } from "./alsem-binary";
 import { promisify } from "node:util";
 import { ALSEM_ENV_VAR } from "./call-graph";
+import { ALSEM_SCHEMA_MAJOR, queryEffects, routineOf } from "./alsem-schema";
 import { WRITE_OPS } from "./alsem-writes";
 
 /*
@@ -10,15 +11,11 @@ import { WRITE_OPS } from "./alsem-writes";
  * `alsem prove <stableId> may-commit|throws-error|reaches-ui` answers the absence questions.
  * al-sem is OPTIONAL: when it is missing or unreadable the result carries a status and a
  * warning, never an error.
- *
- * Known al-sem limit (surfaced in `limits`): #9 Rename is not modelled as a write.
  */
 
-// WIRE: both commands print the envelope {alsemVersion, kind, schemaVersion, payload, diagnostics};
-// kind "query.effects" schema 1.x, kind "prove" schema 1.x (al-sem 1.5.0, recorded in tests/fixtures/alsem-prove/README.md).
+// WIRE: document shapes in alsem-schema.ts; recorded in tests/fixtures/alsem-prove/README.md.
 export const EFFECTS_KIND = "query.effects";
 export const PROVE_KIND = "prove";
-export const SUPPORTED_SCHEMA_MAJOR = 1;
 /** WIRE: prove selects by bare display name or StableRoutineId only (`Object.Routine` yields "unknown"); `query effects` takes `Object.Routine`. So resolve via effects, prove by stable id. */
 export const PROVE_QUESTIONS = [
   ["mayCommit", "may-commit"],
@@ -68,7 +65,7 @@ export type BreakEffectsProvider = (input: { project: string; objectName: string
 
 const MAX_WRITES = 50;
 
-function envelope(stdout: string, kind: string): { payload: Record<string, any> } | { warning: string } {
+function envelope(stdout: string, kind: typeof EFFECTS_KIND | typeof PROVE_KIND): { payload: Record<string, any> } | { warning: string } {
   let doc: any;
   try {
     doc = JSON.parse(stdout);
@@ -77,7 +74,7 @@ function envelope(stdout: string, kind: string): { payload: Record<string, any> 
   }
   if (doc?.kind !== kind) return { warning: `alsem returned kind '${String(doc?.kind)}', expected '${kind}'` };
   const major = Number(String(doc.schemaVersion).split(".")[0]);
-  if (major !== SUPPORTED_SCHEMA_MAJOR) return { warning: `alsem ${kind} schemaVersion ${String(doc.schemaVersion)} is not supported (parsed major ${SUPPORTED_SCHEMA_MAJOR}); upgrade bc-dev-mcp or pin alsem` };
+  if (major !== ALSEM_SCHEMA_MAJOR[kind]) return { warning: `alsem ${kind} schemaVersion ${String(doc.schemaVersion)} is not supported (parsed major ${ALSEM_SCHEMA_MAJOR[kind]}); upgrade bc-dev-mcp or pin alsem` };
   return { payload: doc.payload ?? {} };
 }
 
@@ -125,8 +122,8 @@ export function createAlSemBreakEffects(
       if (r.resolution === "ambiguous") {
         return { status: "ambiguous", message: `'${selector}' is overloaded; the break frame does not carry a signature, so effects were not computed. Candidates are listed.`, candidates: r.candidates ?? [] };
       }
-      const routine = { display: String(r.routine?.display ?? ""), objectDisplay: String(r.routine?.objectDisplay ?? ""), stableId: String(r.routine?.stableId ?? "") };
-      const effects: any[] = (eff.payload["effects"] ?? []).filter((e: any) => WRITE_OPS.has(String(e?.op).toLowerCase()));
+      const routine = routineOf(eff.payload, r.routine);
+      const effects = queryEffects(eff.payload).filter((e) => WRITE_OPS.has(e.op.toLowerCase()));
       const answers = await Promise.all(
         PROVE_QUESTIONS.map(async ([, question]) => {
           const out = await run(binary, ["prove", project, routine.stableId, question]);
@@ -137,9 +134,10 @@ export function createAlSemBreakEffects(
       );
       const proofs = { mayCommit: answers[0]!, throwsError: answers[1]!, reachesUi: answers[2]! };
       const limits = [
-        "Table writes list Insert/Modify/Delete-style operations; al-sem #9: Rename is not modelled as a write.",
-        // Live 2026-10-13 (BC28, al-sem 1.6.0): a break on "Attempted to divide by zero." in SplitAmount got throwsError "no" with coverageComplete.
-        "throwsError covers errors the code raises explicitly; runtime errors (division by zero, overflow, failed conversions) are not modelled, so 'no' does not mean the routine cannot fail.",
+        // WIRE: al-sem 3.1.0 follows operations one routine into dependency code (`payload.result.scope`).
+        "Table writes list Insert/Modify/Delete/Rename-style operations of the workspace's code and of the first routine called in a dependency; writes deeper in dependency code are not listed.",
+        // Live 2026-10-13 (BC28, al-sem 1.6.0): a break on "Attempted to divide by zero." in SplitAmount got throwsError "no" with coverageComplete; al-sem 3.1.0 still answers "no" for a division.
+        "throwsError covers Error calls and record operations that raise an error themselves (such as Insert, Get, Rename); other runtime errors (division by zero, overflow, failed conversions) are not modelled, so 'no' does not mean the routine cannot fail.",
       ];
       if (answers.some((a) => !a.coverageComplete || a.unresolvedCallsites > 0)) {
         limits.push("coverageComplete=false or unresolvedCallsites>0: a 'no' is not a proof of absence.");
@@ -147,7 +145,7 @@ export function createAlSemBreakEffects(
       return {
         status: "ok",
         routine,
-        tableWrites: effects.slice(0, MAX_WRITES).map((e) => ({ op: String(e.op), table: String(e.tableName ?? e.tableId), via: String(e.via), temporary: String(e.tempState) })),
+        tableWrites: effects.slice(0, MAX_WRITES).map((e) => ({ op: e.op, table: e.table ? e.table.name ?? e.table.id : "unknown", via: e.via, temporary: e.tempState })),
         ...(effects.length > MAX_WRITES ? { tableWritesTruncated: true } : {}),
         proofs,
         limits,

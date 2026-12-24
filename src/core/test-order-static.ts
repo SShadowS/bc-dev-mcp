@@ -3,6 +3,7 @@ import { envAlSemBinary, type AlSemBinary } from "./alsem-binary";
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import { ALSEM_ENV_VAR, failed, runCommand, unavailable, type CommandRunner } from "./call-graph";
+import { ALSEM_SCHEMA_MAJOR, digestEffects } from "./alsem-schema";
 import type { TestOrderAnalysis } from "./test-order-analysis";
 import type { BisectResult } from "./test-order-bisect";
 import { identityKey, type OrchestratedTestIdentity } from "./test-orchestration";
@@ -13,13 +14,10 @@ import { identityKey, type OrchestratedTestIdentity } from "./test-orchestration
  * (DB_INSERT/MODIFY/DELETE, resourceId = table) and COMMIT guarantees; one
  * `alsem query touches --table <id>` per committed table names every routine that touches it.
  * `--file` rather than `--routine`: a bare routine name is ambiguous across codeunits and one
- * unmatched selector voids the whole digest (exit 2, no entries) — al-sem 1.5.0.
+ * unmatched selector voids the whole digest (exit 2, no entries).
  * al-sem does not know the runner's isolation, so it is applied here (scripts/e2e.md #33, #15).
  * The predicted pairs are hints: they seed the bisect and are checked against its result.
  */
-
-/** WIRE: al-sem JSON envelope majors this reader knows (digest 1.3.0, query.touches 1.0.0; al-sem 1.5.0). */
-const ALSEM_MAJORS = { digest: 1, "query.touches": 1 } as const;
 
 export interface OrderPredictionMethod extends OrchestratedTestIdentity {
   /** [TransactionModel] value; "AutoCommit" when absent. */
@@ -60,10 +58,10 @@ export const STATIC_PREDICTION_NOTE =
   "Static hints from al-sem; the bisect result is the truth. Isolation applied here, not by al-sem: the hub rolls each "
   + "codeunit group back (even Commit()), so only a same-codeunit method declared above the victim can pollute it, and only "
   + "AutoCommit/None methods' writes outlive the method. A victim is any later method whose call cone touches the table "
-  + "(read or write). Not seen: Rename writes (al-sem #9), session state (SingleInstance globals, NumberSequence.Next, "
+  + "(read or write). Not seen: session state (SingleInstance globals, NumberSequence.Next, "
   + "files) and the codeunit's OnRun (it runs before every method, isolation included, so it is never order-dependent). "
-  + "Writes to temporary records are dropped and dependency tables (e.g. Customer) resolve from al-sem 1.7.0; "
-  + "with an older al-sem they count as writes and stay null. table null = al-sem could not resolve the table: a weak hint.";
+  + "Writes to temporary records are dropped. table null = al-sem could not resolve the table "
+  + "(its symbols may be missing from .alpackages): a weak hint.";
 
 type Json = Record<string, unknown>;
 const obj = (v: unknown): Json => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Json) : {});
@@ -71,7 +69,7 @@ const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const str = (v: unknown): string | undefined => (typeof v === "string" ? v : undefined);
 
 /** Envelope {alsemVersion, kind, schemaVersion, payload, diagnostics}: the payload, or a warning string. */
-export function readAlSemEnvelope(text: string, kind: keyof typeof ALSEM_MAJORS): { payload: Json; alsemVersion: string } | string {
+export function readAlSemEnvelope(text: string, kind: "digest" | "query.touches"): { payload: Json; alsemVersion: string } | string {
   let env: Json;
   try {
     env = obj(JSON.parse(text));
@@ -80,8 +78,8 @@ export function readAlSemEnvelope(text: string, kind: keyof typeof ALSEM_MAJORS)
   }
   if (env["kind"] !== kind) return `al-sem output kind '${String(env["kind"])}' is not '${kind}'`;
   const major = Number(String(env["schemaVersion"] ?? "").split(".")[0]);
-  if (major !== ALSEM_MAJORS[kind]) {
-    return `al-sem ${kind} schemaVersion ${String(env["schemaVersion"])} is not supported (this reader knows ${ALSEM_MAJORS[kind]}.x)`;
+  if (major !== ALSEM_SCHEMA_MAJOR[kind]) {
+    return `al-sem ${kind} schemaVersion ${String(env["schemaVersion"])} is not supported (this reader knows ${ALSEM_SCHEMA_MAJOR[kind]}.x)`;
   }
   return { payload: obj(env["payload"]), alsemVersion: str(env["alsemVersion"]) ?? "" };
 }
@@ -118,17 +116,13 @@ export function digestWrites(payload: Json): DigestWrites {
     if (coverage["status"] !== "complete") {
       warnings.push(`al-sem coverage of ${str(obj(entry["routine"])["display"])} is ${String(coverage["status"])}: its writes may be incomplete`);
     }
-    for (const effect of arr(entry["effects"]).map(obj)) {
-      const type = str(effect["type"]);
-      if (type === "COMMIT" && arr(effect["guarantees"]).includes("WRITE_COMMITTED_BEFORE_RETURN")) explicitCommit.add(key);
-      if (type !== "DB_INSERT" && type !== "DB_MODIFY" && type !== "DB_DELETE") continue;
-      const detail = obj(effect["detail"]);
-      if (detail["tempState"] === "known(true)") continue; // temp-only write (al-sem >= 1.7.0, #65)
-      const id = str(detail["resourceId"]);
-      const table = id ? { id, name: str(detail["resourceDisplay"]) ?? null } : null;
-      const tables = writes.get(key) ?? new Map();
-      tables.set(tableKey(table), table);
-      writes.set(key, tables);
+    for (const effect of digestEffects(payload, entry)) {
+      if (effect.type === "COMMIT" && effect.guarantees.includes("WRITE_COMMITTED_BEFORE_RETURN")) explicitCommit.add(key);
+      for (const table of effect.writes) {
+        const tables = writes.get(key) ?? new Map();
+        tables.set(tableKey(table), table);
+        writes.set(key, tables);
+      }
     }
   }
   return { writes, explicitCommit, warnings };
@@ -225,7 +219,7 @@ export function createAlSemOrderPredictor(
     try {
       work = await mkdtemp(join(tmpdir(), "bcdev-alsem-order-"));
       let outputs = 0;
-      const alsem = async (step: string, args: string[], kind: keyof typeof ALSEM_MAJORS) => {
+      const alsem = async (step: string, args: string[], kind: "digest" | "query.touches") => {
         const out = join(work!, `${outputs++}.json`);
         try {
           await run(binary, [...args, "--out", out]);
