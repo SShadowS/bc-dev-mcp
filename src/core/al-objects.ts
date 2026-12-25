@@ -57,7 +57,9 @@ const OBJECT_DECL = /^\s*(table|report|codeunit|xmlport|page|query|pageextension
 const SKIP_DIRS = new Set([".alpackages", ".git", ".vscode", "node_modules"]);
 
 async function walkAlFiles(dir: string, found: string[] = []): Promise<string[]> {
-  for (const entry of await readdir(dir, { withFileTypes: true })) {
+  // Sorted: Linux lists a directory in no fixed order, and results keep this order.
+  const entries = (await readdir(dir, { withFileTypes: true })).sort((a, b) => (a.name < b.name ? -1 : 1));
+  for (const entry of entries) {
     if (entry.isDirectory()) {
       if (!SKIP_DIRS.has(entry.name)) await walkAlFiles(join(dir, entry.name), found);
     } else if (entry.name.toLowerCase().endsWith(".al")) {
